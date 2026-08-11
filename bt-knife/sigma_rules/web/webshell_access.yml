@@ -1,0 +1,29 @@
+title: Web Shell Detection
+id: sigma-002
+status: stable
+level: critical
+description: Détection d'accès à des web shells connus dans les logs d'accès web
+author: bt-knife
+logsource:
+  category: webserver
+  product: apache
+detection:
+  selection:
+    - "c99.php"
+    - "r57.php"
+    - "webshell"
+    - "cmd.php"
+    - "shell.php"
+    - "b374k"
+    - "WSO "
+    - "FilesMan"
+    - "cmd=whoami"
+    - "cmd=id"
+    - "/etc/passwd"
+    - "eval(base64_decode"
+  condition: selection
+falsepositives:
+  - Scanners de sécurité légitimes
+tags:
+  - attack.persistence
+  - attack.t1505.003

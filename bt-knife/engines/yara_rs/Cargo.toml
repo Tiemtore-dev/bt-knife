@@ -1,0 +1,13 @@
+[package]
+name = "yara_rs"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "yara_rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { workspace = true }
+# yara-x est le scanner YARA natif Rust de VirusTotal
+yara-x = "0.12"

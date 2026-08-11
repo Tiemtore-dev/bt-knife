@@ -1,0 +1,21 @@
+title: Brute Force SSH
+id: sigma-001
+status: stable
+level: high
+description: Détection de tentatives de brute force SSH (échecs d'authentification répétés)
+author: bt-knife
+logsource:
+  category: authentication
+  product: linux
+detection:
+  selection:
+    - "Failed password"
+    - "authentication failure"
+    - "Invalid user"
+    - "Connection closed by authenticating user"
+  condition: selection
+falsepositives:
+  - Erreurs de mot de passe légitimes
+tags:
+  - attack.credential_access
+  - attack.t1110

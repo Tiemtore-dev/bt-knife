@@ -1,0 +1,29 @@
+title: Privilege Escalation Attempt (Linux)
+id: sigma-005
+status: stable
+level: critical
+description: Détection de tentatives d'élévation de privilèges sur Linux
+author: bt-knife
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection:
+    - "sudo su"
+    - "/etc/shadow"
+    - "chmod 4755"
+    - "chmod u+s"
+    - "setuid"
+    - "setgid"
+    - "pkexec"
+    - "CVE-2021-4034"
+    - "/tmp/exploit"
+    - "dirty_cow"
+    - "dirtypipe"
+    - "kernel exploit"
+  condition: selection
+falsepositives:
+  - Opérations d'administration système
+tags:
+  - attack.privilege_escalation
+  - attack.t1548

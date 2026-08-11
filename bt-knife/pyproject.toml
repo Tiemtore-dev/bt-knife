@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bt-knife"
+version = "1.0.0"
+description = "Blue Team Knife — Couteau suisse défensif pour l'analyse de menaces"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+    {name = "bt-knife Team"},
+]
+keywords = ["threat-intelligence", "blue-team", "cybersecurity", "ioc-analysis", "yara", "sigma"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Topic :: Security",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+    "aiohttp>=3.9",
+    "python-dotenv>=1.0",
+    "rich>=13.0",
+    "lightgbm>=4.0",
+    "scikit-learn>=1.3",
+    "dnspython>=2.4",
+    "python-whois>=0.9",
+    "pyyaml>=6.0",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+full = [
+    "scapy>=2.5",
+    "yara-python>=4.3",
+    "pefile>=2023",
+    "pymupdf>=1.23",
+    "oletools>=0.60",
+    "python-magic>=0.4",
+    "ssdeep>=3.4",
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+    "aioresponses>=0.7",
+]
+
+[project.scripts]
+bt-knife = "main:main"
+
+[project.urls]
+Homepage = "https://github.com/votre-org/bt-knife"
+Repository = "https://github.com/votre-org/bt-knife"
+Issues = "https://github.com/votre-org/bt-knife/issues"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.setuptools]
+py-modules = ["main", "config"]
+
+[tool.setuptools.packages.find]
+include = ["core*", "modules*", "sources*"]
+exclude = ["tests*", "demo*", "sigma_rules*", "snort_rules*", "rules*", "templates*", "ml*"]

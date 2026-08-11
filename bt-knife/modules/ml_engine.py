@@ -1,0 +1,109 @@
+"""
+modules/ml_engine.py — Moteur ML de bt-knife.
+════════════════════════════════════════════════
+Interface entre bt-knife et le modèle ML de l'utilisateur.
+Encapsule le chargement, l'extraction de features et la prédiction.
+"""
+
+import os
+from pathlib import Path
+from typing import Optional
+
+from config import settings
+from core.logger import log
+from ml.model import MLResult, ModelLoader
+from ml.features import collect_all_features
+
+
+class MLEngine:
+    """
+    Moteur ML de bt-knife.
+    Charge le modèle configuré et fournit les méthodes predict_url / predict_file.
+    """
+
+    def __init__(self, model_path: str = None, meta_path: str = None, threshold: float = None):
+        base_dir = Path(__file__).resolve().parent.parent
+
+        self._model_path = model_path or str(base_dir / settings.ml.model_path)
+        self._meta_path = meta_path or str(base_dir / settings.ml.meta_path)
+        self._threshold = threshold or settings.ml.threshold
+        self._loader: Optional[ModelLoader] = None
+        self._loaded = False
+
+    @property
+    def is_enabled(self) -> bool:
+        return settings.ml.enabled
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._loaded
+
+    def load(self) -> bool:
+        """Charge le modèle ML. Retourne True si succès."""
+        if not self.is_enabled:
+            log.info("Moteur ML désactivé dans la configuration")
+            return False
+
+        self._loader = ModelLoader(self._model_path, self._meta_path)
+        self._loaded = self._loader.load()
+        return self._loaded
+
+    def predict_url(self, url: str, extra_features: dict = None) -> Optional[MLResult]:
+        """
+        Prédit la malveillance d'une URL.
+
+        Args:
+            url: URL à analyser
+            extra_features: Features supplémentaires (optionnel)
+
+        Returns:
+            MLResult avec score, label, confidence, features_used, explanation
+        """
+        if not self._loaded:
+            if not self.load():
+                return None
+
+        # Collecte des 25 features
+        features = collect_all_features(url)
+        if not features:
+            log.warning("Collecte de features échouée pour %s", url)
+            return None
+
+        # Ajout des features supplémentaires si fournies
+        if extra_features:
+            features.update(extra_features)
+
+        return self._loader.predict(features)
+
+    def predict_file(self, filepath: str, features: dict = None) -> Optional[MLResult]:
+        """
+        Prédit la malveillance d'un fichier (placeholder).
+        L'utilisateur doit fournir un modèle de classification de fichiers
+        ou des features pré-calculées.
+
+        Args:
+            filepath: Chemin du fichier
+            features: Features pré-extraites
+
+        Returns:
+            MLResult ou None si non supporté
+        """
+        if not features:
+            log.info(
+                "Prédiction ML de fichiers : pas de modèle fichier disponible. "
+                "Fournir des features via le paramètre features."
+            )
+            return None
+
+        if not self._loaded:
+            if not self.load():
+                return None
+
+        return self._loader.predict(features)
+
+    @property
+    def model_info(self) -> dict:
+        """Retourne les métadonnées du modèle chargé."""
+        if self._loader and self._loaded:
+            return self._loader.meta
+        return {}

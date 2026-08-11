@@ -1,0 +1,36 @@
+title: SQL Injection Attempt
+id: sigma-003
+status: stable
+level: high
+description: Détection de tentatives d'injection SQL dans les logs web
+author: bt-knife
+logsource:
+  category: webserver
+  product: apache
+detection:
+  selection:
+    - "union select"
+    - "union all select"
+    - "' or 1=1"
+    - "' or '1'='1"
+    - "1=1--"
+    - "DROP TABLE"
+    - "INSERT INTO"
+    - "LOAD_FILE"
+    - "INTO OUTFILE"
+    - "INTO DUMPFILE"
+    - "information_schema"
+    - "BENCHMARK("
+    - "SLEEP("
+    - "WAITFOR DELAY"
+    - "@@version"
+    - "char(0x"
+    - "0x3a"
+    - "concat("
+    - "group_concat("
+  condition: selection
+falsepositives:
+  - Requêtes SQL légitimes dans les URLs
+tags:
+  - attack.initial_access
+  - attack.t1190
