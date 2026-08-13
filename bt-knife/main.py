@@ -553,7 +553,19 @@ Exemples d'utilisation :
         help="Chemin custom vers un fichier de log système",
     )
 
+    # update-rules parser
+    subparsers.add_parser(
+        "update-rules",
+        help="Mettre à jour automatiquement les règles de détection (Sigma, YARA, Snort)",
+    )
+
     return parser
+
+
+async def cmd_update_rules(args):
+    """Met à jour les règles de détection (Sigma, YARA, Snort)."""
+    from scripts.update_rules import update_all_rules
+    update_all_rules()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -586,6 +598,7 @@ def main():
         "cve": cmd_cve,
         "reconstruct": cmd_reconstruct,
         "netmon": cmd_netmon,
+        "update-rules": cmd_update_rules,
     }
 
     handler = commands.get(args.command)
@@ -594,12 +607,12 @@ def main():
         sys.exit(1)
 
     # Mode offline — activer avant toute commande
-    if args.offline:
+    if getattr(args, "offline", False):
         from sources import set_offline_mode
         set_offline_mode(True)
 
     # Banner
-    if not args.quiet:
+    if not getattr(args, "quiet", False):
         console.print(BANNER.format(version=VERSION))
 
     try:
@@ -609,7 +622,7 @@ def main():
         sys.exit(130)
     except Exception as e:
         log.error("Erreur fatale : %s", e)
-        if args.verbose:
+        if getattr(args, "verbose", False):
             import traceback
             traceback.print_exc()
         sys.exit(1)
