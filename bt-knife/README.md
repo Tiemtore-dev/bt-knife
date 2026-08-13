@@ -266,388 +266,154 @@ Cela affichera un tableau avec toutes les sources, leur état (✅/❌), et les 
 
 ## 🛠️ Commandes
 
-### 🚀 Syntaxe générale & Options globales
+### ⚙️ Syntaxe générale & Options globales
 
 ```bash
 bt-knife <commande> <cible> [options]
-# ou via python :
+# ou via python si non installé dans le PATH :
 python main.py <commande> <cible> [options]
 ```
 
-#### 📋 Tableau récapitulatif des 14 commandes
-
-| Commande | Rôle principal | Exemple d'utilisation |
-|---|---|---|
-| 🌐 **`url`** | Analyse d'URL & Phishing ML | `bt-knife url https://phishing-site.com` |
-| 📁 **`file`** | Scan YARA, Hashes, PE/PDF/Office | `bt-knife file malware.exe` |
-| 🌍 **`ip`** | Géoloc, Threat Intel, Tor, DNSBL | `bt-knife ip 185.143.223.1` |
-| 🏷️ **`domain`** | WHOIS, DNS, SSL, Réputation | `bt-knife domain evil-phishing.com` |
-| 🔑 **`hash`** | Lookup Hash (MD5/SHA1/SHA256) | `bt-knife hash 44d88612fea8a8f36de...` |
-| 📡 **`pcap`** | Analyse Réseau & IDS Snort (47k+ rules) | `bt-knife pcap capture.pcap` |
-| 📝 **`log`** | Analyse de Logs & Sigma (3.6k+ rules) | `bt-knife log /var/log/auth.log` |
-| 📧 **`email`** | MX, SPF, DKIM, DMARC, HIBP | `bt-knife email suspect@yopmail.com` |
-| 🔍 **`cve`** | Recherche NVD, CVSS, CPE, Exploits | `bt-knife cve CVE-2021-44228` |
-| 📦 **`bulk`** | Analyse par lots (Auto-détection) | `bt-knife bulk iocs_liste.txt` |
-| 🎯 **`reconstruct`**| Reconstitution MITRE ATT&CK & Timeline | `bt-knife reconstruct --pcap capture.pcap --log access.log` |
-| 🔌 **`netmon`** | Monitoring Réseau, Logins & Web | `bt-knife netmon full --analyze` |
-| 👁️ **`watch`** | Surveillance continue & alertes | `bt-knife watch targets.txt --interval 3600` |
-| 📊 **`status`** | État des 12 sources TI & clés API | `bt-knife status` |
-
-#### 🎛️ Options globales (utilisables avec n'importe quelle commande)
+#### 🛠️ Options globales (utilisables avec toutes les commandes)
 
 | Option | Rôle |
 |---|---|
-| `-v, --verbose` | Mode verbeux (logs de debug détaillés) |
+| `-v, --verbose` | Mode verbeux (logs de debug) |
 | `-q, --quiet` | Mode silencieux (résumé compact uniquement) |
 | `-f, --format` | Format de sortie : `terminal` *(défaut)*, `json`, `html` |
-| `-o, --output` | Sauvegarder le rapport dans un fichier (ex: `-o rapport.json`) |
+| `-o, --output` | Chemin du fichier où enregistrer le rapport |
 | `-t, --timeout` | Timeout par source TI en secondes *(défaut: 10)* |
-| `--export` | Exporter les IOCs extraits : `stix2`, `misp`, `csv` |
+| `--export` | Exporter les IOCs au format : `stix2`, `misp`, `csv` |
 | `--export-file` | Chemin du fichier d'export d'IOCs |
-| `--offline` | Mode hors-ligne : désactive tous les appels API externes |
+| `--offline` | Mode hors-ligne (désactive tous les appels API externes) |
 
 ---
 
-### 1. `url` — Analyse d'URL
+### 🛠️ Liste des 14 Commandes
 
-Interroge toutes les sources TI compatibles, effectue un scoring ML, et vérifie les redirections.
-
-```bash
-# Analyse simple
-python main.py url https://suspect-site.com
-
-# Avec export STIX 2.1
-python main.py url https://suspect-site.com --export stix2 --export-file rapport.json
-
-# Sans ML, format JSON
-python main.py url https://suspect-site.com --no-ml -f json -o rapport.json
-
-# Désactiver le suivi des redirections
-python main.py url https://suspect-site.com --no-redirect
-```
-
-**Ce qui se passe :**
-1. Valide la syntaxe de l'URL
-2. Interroge 8+ sources TI en parallèle (VirusTotal, URLScan, PhishTank, GSB, etc.)
-3. Score ML (LightGBM, 25 features) pour détecter le phishing
-4. Agrège les résultats → verdict final (CLEAN/SUSPICIOUS/MALICIOUS)
-
----
-
-### 2. `file` — Analyse de fichiers
-
-Analyse statique complète : hashes, magic bytes, YARA, analyse PE/PDF/Office.
+#### 1. 🌐 `url` — Analyse d'URL
+Analyse une URL suspecte via 8+ sources TI, scoring Machine Learning et suivi des redirections.
 
 ```bash
-# Analyse d'un exécutable
-python main.py file malware.exe
-
-# Analyse sans upload du hash aux sources TI
-python main.py file document.pdf --no-upload
-
-# Export HTML
-python main.py file suspicious.doc -f html -o rapport.html
+bt-knife url https://phishing-site.com
+bt-knife url https://phishing-site.com --export stix2 --export-file iocs.json
+bt-knife url https://phishing-site.com --no-ml --no-redirect
 ```
 
-**Ce qui se passe :**
-1. Calcule les hashes (MD5, SHA-1, SHA-256, ssdeep)
-2. Détecte le type MIME (magic bytes)
-3. Scan YARA récursif (1650+ règles, compilation robuste)
-4. Analyse spécifique au format :
-   - **PE** : sections, imports, entropie, packed detection
-   - **PDF** : JavaScript, launch actions, liens suspects
-   - **Office** : macros VBA (oletools)
-   - **ZIP** : contenu, fichiers cachés
-5. Lookup hash dans VirusTotal, MalwareBazaar, MetaDefender
-
----
-
-### 3. `ip` — Analyse d'adresse IP
-
-Géolocalisation, réputation, blacklists, et historique d'abus.
+#### 2. 📁 `file` — Analyse de Fichier
+Calcul des hashes (MD5, SHA1, SHA256, ssdeep), magic bytes, scan YARA (2 130+ règles), et analyse spécifique (exécutables PE, PDF, Office/Macros, ZIP).
 
 ```bash
-# Analyse simple
-python main.py ip 185.143.223.1
-
-# Avec export CSV
-python main.py ip 8.8.8.8 --export csv
-
-# Mode verbeux
-python main.py ip 1.2.3.4 -v
+bt-knife file malware.exe
+bt-knife file document.pdf --no-upload
+bt-knife file payload.doc -f html -o rapport.html
 ```
 
-**Sources consultées :** AbuseIPDB, VirusTotal, Shodan, OTX AlienVault, ThreatFox
-
----
-
-### 4. `domain` — Analyse de domaine
-
-WHOIS, enregistrements DNS, âge, certificats SSL, et réputation.
+#### 3. 🌍 `ip` — Analyse d'Adresse IP
+Géolocalisation, ASN, réputation (AbuseIPDB, Shodan, VirusTotal, OTX), détection Tor Exit Node et listes noires DNSBL.
 
 ```bash
-python main.py domain evil-phishing.com
-python main.py domain suspect.xyz --export misp
+bt-knife ip 185.143.223.1
+bt-knife ip 8.8.8.8 --export csv
 ```
 
----
-
-### 5. `hash` — Recherche de hash
-
-Recherche un hash (MD5, SHA-1, SHA-256) dans les bases de malware.
+#### 4. 🏷️ `domain` — Analyse de Domaine
+Inspection WHOIS, âge du domaine, enregistrements DNS, certificats SSL, et réputation TI.
 
 ```bash
-python main.py hash 44d88612fea8a8f36de82e1278abb02f  # EICAR MD5
-python main.py hash <sha256> -f json
+bt-knife domain evil-phishing.com
+bt-knife domain suspect.xyz --export misp
 ```
 
-**Sources consultées :** VirusTotal, MalwareBazaar, Hybrid Analysis, MetaDefender, OTX, ThreatFox
-
----
-
-### 6. `pcap` — Analyse réseau + IDS
-
-Parse un fichier PCAP/PCAPNG, reconstitue les conversations réseau, applique les règles Snort/Suricata, et analyse les IOCs.
+#### 5. 🔑 `hash` — Lookup de Hash
+Recherche un hash MD5, SHA-1 ou SHA-256 dans les bases de malwares (VirusTotal, MalwareBazaar, Hybrid Analysis, MetaDefender, ThreatFox).
 
 ```bash
-# Analyse complète (IDS + auto-analyse des IOCs)
-python main.py pcap capture.pcap
-
-# Extraction réseau uniquement (sans appels TI)
-python main.py pcap capture.pcapng --no-auto-analyze
-
-# Limiter le nombre d'IOCs auto-analysés
-python main.py pcap traffic.pcap --max-iocs 50
+bt-knife hash 44d88612fea8a8f36de82e1278abb02f
+bt-knife hash e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 -f json
 ```
 
-**Affichage structuré :**
-- 📡 **Résumé réseau** : paquets, durée, volume
-- 📊 **Protocoles** : barres visuelles proportionnelles (TCP 99.5%, UDP 0.4%...)
-- 🔌 **Top Ports** : numéro + service auto-détecté (SSH, HTTP, Splunk, DNS...)
-- 🔄 **Conversations** : qui communique avec qui (src → dst, proto, port, paquets, volume)
-- 🌐 **DNS/HTTP** : requêtes, hosts, User-Agents
-- 🔗 **IOCs extraits** : URLs, IPs externes, domaines
-- 🛡️ **Alertes Snort IDS** : 47 518 règles Emerging Threats (priorité, SID, message, catégorie)
-- ⚠️ **Menaces** : User-Agents suspects, ports dangereux
-
-**Ce qui se passe :**
-1. Parse le PCAP avec scapy
-2. Reconstitue les **conversations réseau** (flux src→dst avec proto/port/paquets/octets)
-3. Extrait les IOCs : URLs, IPs publiques, domaines DNS, User-Agents
-4. **Scan IDS** : applique 47 518 règles Snort/Suricata (content, pcre, ports, flags)
-5. **Auto-Analyse TI** : chaque IOC extrait est analysé par le module approprié
-6. Rapport consolidé avec score de risque
-
----
-
-### 7. `log` — Analyse de logs + Sigma
-
-Extrait les IOCs des logs et applique **3 693 règles Sigma** (SigmaHQ) pour détecter les attaques.
+#### 6. 📡 `pcap` — Analyse Réseau PCAP & IDS Snort
+Parse une capture réseau, reconstitue les conversations (qui communique avec qui), applique les **47 518 règles IDS Snort/Suricata**, et auto-analyse les IOCs extraits.
 
 ```bash
-# Analyse complète (extraction IOC + Sigma + TI)
-python main.py log /var/log/auth.log
-
-# Extraction IOC uniquement (pas d'analyse TI)
-python main.py log access.log --extract-iocs
-
-# Limiter les IOCs analysés
-python main.py log syslog.log --max-iocs 100
+bt-knife pcap capture.pcap
+bt-knife pcap traffic.pcapng --no-auto-analyze
+bt-knife pcap capture.pcap --max-iocs 50
 ```
 
-**Affichage structuré :**
-- 📋 **Résumé Log** : fichier, taille, lignes totales
-- 📊 **IOCs Extraits** : IPs (🌐), URLs (🔗), Domaines (🏷️), Hashes (#️⃣) avec occurrences
-- 📊 **Résumé IOCs** : compteurs d'IOCs uniques par type
-- 🔎 **Alertes Sigma** : tableau par sévérité (CRITICAL, HIGH, MEDIUM, LOW) avec nom de règle et occurrences
-- 🚨 **Menaces Détectées** : IOCs flagués comme malveillants par les sources TI
-
-**3 693 règles Sigma incluses** (source : [SigmaHQ](https://github.com/SigmaHQ/sigma)) couvrant :
-
-| Catégorie | Exemples de détection |
-|---|---|
-| 🔴 **CRITICAL** | Web shells, APT, ransomware, backdoors |
-| 🟠 **HIGH** | Shellshock, brute force SSH, Curl download & execute, RDP public |
-| 🟡 **MEDIUM** | DNS suspect, Rundll32, MsiExec web install, Esentutl |
-| 🔵 **LOW** | Accès disque brut, authentifications depuis pays suspects |
-
-> 💡 **Ajouter vos propres règles** : déposez des fichiers `.yml` au format Sigma dans `sigma_rules/`
-
----
-
-### 8. `email` — Analyse d'adresse email
-
-Vérifie la sécurité d'une adresse email et de son domaine.
+#### 7. 📝 `log` — Analyse de Logs & Moteur Sigma
+Extrait automatiquement les IOCs des logs (Apache, Syslog, Auth, Windows) et applique **3 693 règles Sigma** pour détecter les comportements malveillants.
 
 ```bash
-python main.py email suspect@yopmail.com
-python main.py email user@company.com -f json
+bt-knife log /var/log/auth.log
+bt-knife log access.log --extract-iocs
+bt-knife log windows.log --max-iocs 100
 ```
 
-**Ce qui est vérifié :**
-- ✅ Enregistrements MX (le domaine peut-il recevoir des emails ?)
-- ✅ SPF, DKIM, DMARC (protection contre le spoofing)
-- ✅ Domaine jetable (yopmail, guerrillamail, etc.)
-- ✅ HIBP — Have I Been Pwned (breaches connues)
-- ✅ Âge du domaine via WHOIS (< 30 jours = suspect)
-- ✅ Réputation du domaine via les sources TI
-
----
-
-### 9. `cve` — Recherche de vulnérabilités
-
-Interroge NVD (NIST) et CIRCL pour obtenir les détails complets d'un CVE.
+#### 8. 📧 `email` — Analyse d'Adresse Email
+Vérification des enregistrements MX, SPF, DKIM, DMARC, détection de domaines jetables, breaches connues (HIBP) et âge du domaine.
 
 ```bash
-python main.py cve CVE-2021-44228     # Log4Shell
-python main.py cve CVE-2024-3094      # xz backdoor
-python main.py cve CVE-2023-4966 -f json
+bt-knife email suspect@yopmail.com
+bt-knife email target@company.com -f json
 ```
 
-**Affichage structuré :**
-- 🛡️ **Header CVE** : identifiant, score de risque
-- 📋 **NVD (NIST)** : description, dates, **CVSS v3.1 avec barre visuelle** (`██████████ 10.0 CRITICAL`), vecteur d'attaque, complexité, privilèges requis, interaction utilisateur
-- 🐛 **Faiblesses (CWE)** : CWE-20, CWE-400, CWE-502, etc.
-- 📦 **Produits Affectés (CPE)** : tableau parsé avec **éditeur, produit, version** (ex: Apache → Log4j → 2.0-beta9)
-- 🔗 **CIRCL** : résumé + références croisées
-- 📎 **Références** : tableau source/URL (PacketStorm, GitHub, etc.)
-- 💣 **Exploits** : exploits connus avec count
-- Niveau de risque (LOW → CRITICAL)
-
----
-
-### 10. `bulk` — Analyse en masse
-
-Analyse un fichier texte contenant un IOC par ligne. Le type est auto-détecté.
+#### 9. 🔍 `cve` — Recherche de Vulnérabilités
+Interrogation de NVD (NIST) et CIRCL pour obtenir le score CVSS v3.1, la matrice d'attaque, les CWEs, les produits affectés (CPE) et les exploits connus.
 
 ```bash
-# Créer un fichier d'IOCs
-cat > iocs.txt << EOF
-8.8.8.8
-185.143.223.1
-https://phishing-site.com
-evil-domain.xyz
-44d88612fea8a8f36de82e1278abb02f
-EOF
-
-# Analyse en masse
-python main.py bulk iocs.txt
-
-# Limiter à 20 IOCs, sauvegarder en JSON
-python main.py bulk iocs.txt --max-iocs 20 -o rapport.json
+bt-knife cve CVE-2021-44228
+bt-knife cve CVE-2024-3094 -f json
 ```
 
-**Auto-détection des types :**
-- `1.2.3.4` → `ip`
-- `https://...` → `url`
-- `domain.com` → `domain`
-- Hash 32/40/64/128 chars → `hash`
-
----
-
-### 11. `watch` — Surveillance continue
-
-Surveille des cibles à intervalle régulier et alerte en cas de changement.
+#### 10. 📦 `bulk` — Analyse en Masse
+Analyse un fichier contenant une liste d'IOCs (un par ligne) avec **auto-détection du type** (IP, URL, Domaine, Hash).
 
 ```bash
-# Surveiller toutes les heures
-python main.py watch targets.txt --interval 3600
-
-# Avec alertes email
-python main.py watch targets.txt --alert-email admin@company.com
+bt-knife bulk iocs_liste.txt
+bt-knife bulk iocs_liste.txt --max-iocs 50 -o resultats.json
 ```
 
----
-
-### 12. `status` — État du système
-
-Affiche un tableau avec toutes les sources TI, leur configuration, et leur état.
+#### 11. 🎯 `reconstruct` — Reconstitution d'Attaque MITRE ATT&CK
+Corrèle les données PCAP, logs, alertes Snort et détections Sigma pour générer la timeline chronologique de l'attaque, identifier les acteurs et mapper le tout sur la matrice MITRE ATT&CK.
 
 ```bash
-python main.py status
+bt-knife reconstruct --pcap capture.pcap --log access.log
+bt-knife reconstruct --pcap capture.pcap -f json -o timeline.json
 ```
 
-### 13. `reconstruct` — Reconstitution d'attaque
-
-Corrèle les événements multi-sources pour reconstituer la **chronologie d'une attaque** avec mapping **MITRE ATT&CK Kill Chain**.
+#### 12. 🔌 `netmon` — Monitoring Réseau, Logins & Web
+Monitore les connexions actives, l'historique des connexions (logins, SSH, Windows Event Logs 4624/4625/4648), l'historique web (Chrome, Firefox, Safari, Brave, Edge) avec analyse TI automatique des IPs.
 
 ```bash
-# Depuis un PCAP uniquement
-python main.py reconstruct --pcap capture.pcap
+# Connexions réseau actives (processus, PIDs, ports)
+bt-knife netmon active
 
-# Depuis des logs uniquement
-python main.py reconstruct --log /var/log/auth.log
+# Historique des logins et détection de brute force
+bt-knife netmon history --days 30
 
-# Corrélation multi-source (PCAP + logs + Sigma + Snort)
-python main.py reconstruct --pcap capture.pcap --log access.log
+# Historique de navigation web
+bt-knife netmon web --browser all --days 7
 
-# Export JSON
-python main.py reconstruct --pcap capture.pcap --log access.log -f json -o report.json
+# Scan complet + Analyse Threat Intel des IPs
+bt-knife netmon full --analyze --max-ips 50
 ```
 
-**Sortie :**
-- 🎯 **Résumé de l'attaque** — événements, acteurs, score de risque avec barre visuelle
-- 🎭 **Acteurs identifiés** — IPs classées par rôle (attaquant/victime/C2/compromis)
-- 🗺️ **Couverture MITRE ATT&CK** — tactiques détectées, techniques, sévérité
-- 📋 **Phases Kill Chain** — regroupement des événements par phase (Reconnaissance → Impact)
-- 📅 **Timeline chronologique** — top événements triés par criticité
-- 💡 **Recommandations** — actions correctives contextualisées par phase détectée
-
-**Sources corrélées :**
-- Conversations réseau (PCAP) — qui communique avec qui
-- Alertes IDS Snort/Suricata (47 518 règles) avec classtype → MITRE
-- Détections Sigma (3 693 règles) avec tags ATT&CK → technique + tactique
-- IOCs extraits (IPs, URLs, domaines) et menaces identifiées
-
----
-
-### 14. `netmon` — Monitoring réseau & historique
-
-Monitore les connexions réseau actives, analyse l'historique des connexions système (logins, SSH) et l'historique web des navigateurs, avec analyse TI automatique des IPs découvertes.
+#### 13. 👁️ `watch` — Surveillance Continue
+Surveille une liste de cibles à intervalles réguliers et alerte en cas de modification de la réputation ou des menaces.
 
 ```bash
-# Connexions actives (processus, PID, ports, états)
-python main.py netmon active
-
-# Historique des connexions système (logins, SSH, brute force)
-python main.py netmon history --days 30
-
-# Historique web (navigateurs)
-python main.py netmon web --browser brave
-python main.py netmon web --browser all --days 7
-
-# Analyse complète (tout combiné)
-python main.py netmon full
-
-# Analyse complète + analyse TI des IPs découvertes
-python main.py netmon full --analyze --max-ips 50
-
-# Export JSON
-python main.py netmon full --analyze -f json -o rapport_netmon.json
+bt-knife watch targets.txt --interval 3600
+bt-knife watch targets.txt --interval 1800 --alert-email SOC@company.com
 ```
 
-**Modes :**
-- `active` — Connexions TCP/UDP en cours (via psutil, lsof ou netstat selon l'OS)
-- `history` — Historique des logins (`last`), sessions SSH, Windows Event Log (4624/4625/4648)
-- `web` — Historique de navigation (Chrome, Firefox, Safari, Brave, Edge)
-- `full` — Les 3 modes combinés
+#### 14. 📊 `status` — État du Système
+Affiche un tableau récapitulatif de l'état des 12 sources TI, des moteurs Rust/Python et de la configuration des clés API.
 
-**Options :**
-| Option | Description | Défaut |
-|---|---|---|
-| `--analyze` | Analyser les IPs via les sources TI | Désactivé |
-| `--max-ips N` | Nombre max d'IPs à analyser | 20 |
-| `--days N` | Historique sur N jours | 7 |
-| `--browser` | Navigateur cible (chrome/firefox/safari/brave/edge/all) | all |
-| `--log-path` | Chemin custom vers un fichier de log | auto |
-
-**Sortie :**
-- 📡 **Connexions actives** — tableau par processus, états (ESTABLISHED/LISTEN), IPs externes, ports suspects
-- 📜 **Historique logins** — sessions utilisateur avec dates et IPs
-- 🔑 **Sessions SSH** — succès/échecs, méthode d'authentification, détection brute force
-- 🌍 **Historique web** — top domaines, URLs suspectes, statistiques par navigateur
-- 🛡️ **Analyse TI** — score de risque par IP (AbuseIPDB, Shodan, DNSBL, Tor/Proxy)
-- ⚠️ **Anomalies** — ports suspects en écoute, brute force, diversité d'IPs
+```bash
+bt-knife status
+```
 
 ---
 
