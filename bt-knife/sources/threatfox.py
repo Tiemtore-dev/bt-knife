@@ -25,7 +25,7 @@ class ThreatFoxSource(BaseSource):
 
     @property
     def enabled(self) -> bool:
-        return self._cfg.enabled
+        return self._cfg.is_available
 
     async def _search_ioc(self, ioc_value: str, ioc_type: str) -> SourceResult:
         """Recherche un IOC dans ThreatFox."""

@@ -147,8 +147,8 @@ class Config:
             ("google_safebrowsing", "GOOGLE_SAFEBROWSING",  True,  "https://safebrowsing.googleapis.com/v4"),
             ("hybrid_analysis",     "HYBRID_ANALYSIS",      True,  "https://www.hybrid-analysis.com/api/v2"),
             ("metadefender",        "METADEFENDER",         True,  "https://api.metadefender.com/v4"),
-            ("malwarebazaar",       "MALWAREBAZAAR",        True,  "https://mb-api.abuse.ch/api/v1"),
-            ("urlhaus",             "URLHAUS",              True,  "https://urlhaus-api.abuse.ch/v1"),
+            ("malwarebazaar",       "MALWAREBAZAAR",        False, "https://mb-api.abuse.ch/api/v1"),
+            ("urlhaus",             "URLHAUS",              False, "https://urlhaus-api.abuse.ch/v1"),
         ]
 
         for name, env_prefix, requires_key, default_url in source_defs:
