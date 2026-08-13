@@ -266,21 +266,45 @@ Cela affichera un tableau avec toutes les sources, leur état (✅/❌), et les 
 
 ## 🛠️ Commandes
 
-### Options globales
+### 🚀 Syntaxe générale & Options globales
 
 ```bash
 bt-knife <commande> <cible> [options]
-
-Options :
-  -v, --verbose          Mode verbeux (debug)
-  -q, --quiet            Résumé uniquement
-  -f, --format           Format de sortie : terminal | json | html
-  -o, --output           Sauvegarder dans un fichier
-  -t, --timeout          Timeout par source (défaut: 10s)
-  --export               Export IOC : stix2 | misp | csv
-  --export-file          Chemin du fichier d'export
-  --offline              Mode hors-ligne : aucun appel API externe
+# ou via python :
+python main.py <commande> <cible> [options]
 ```
+
+#### 📋 Tableau récapitulatif des 14 commandes
+
+| Commande | Rôle principal | Exemple d'utilisation |
+|---|---|---|
+| 🌐 **`url`** | Analyse d'URL & Phishing ML | `bt-knife url https://phishing-site.com` |
+| 📁 **`file`** | Scan YARA, Hashes, PE/PDF/Office | `bt-knife file malware.exe` |
+| 🌍 **`ip`** | Géoloc, Threat Intel, Tor, DNSBL | `bt-knife ip 185.143.223.1` |
+| 🏷️ **`domain`** | WHOIS, DNS, SSL, Réputation | `bt-knife domain evil-phishing.com` |
+| 🔑 **`hash`** | Lookup Hash (MD5/SHA1/SHA256) | `bt-knife hash 44d88612fea8a8f36de...` |
+| 📡 **`pcap`** | Analyse Réseau & IDS Snort (47k+ rules) | `bt-knife pcap capture.pcap` |
+| 📝 **`log`** | Analyse de Logs & Sigma (3.6k+ rules) | `bt-knife log /var/log/auth.log` |
+| 📧 **`email`** | MX, SPF, DKIM, DMARC, HIBP | `bt-knife email suspect@yopmail.com` |
+| 🔍 **`cve`** | Recherche NVD, CVSS, CPE, Exploits | `bt-knife cve CVE-2021-44228` |
+| 📦 **`bulk`** | Analyse par lots (Auto-détection) | `bt-knife bulk iocs_liste.txt` |
+| 🎯 **`reconstruct`**| Reconstitution MITRE ATT&CK & Timeline | `bt-knife reconstruct --pcap capture.pcap --log access.log` |
+| 🔌 **`netmon`** | Monitoring Réseau, Logins & Web | `bt-knife netmon full --analyze` |
+| 👁️ **`watch`** | Surveillance continue & alertes | `bt-knife watch targets.txt --interval 3600` |
+| 📊 **`status`** | État des 12 sources TI & clés API | `bt-knife status` |
+
+#### 🎛️ Options globales (utilisables avec n'importe quelle commande)
+
+| Option | Rôle |
+|---|---|
+| `-v, --verbose` | Mode verbeux (logs de debug détaillés) |
+| `-q, --quiet` | Mode silencieux (résumé compact uniquement) |
+| `-f, --format` | Format de sortie : `terminal` *(défaut)*, `json`, `html` |
+| `-o, --output` | Sauvegarder le rapport dans un fichier (ex: `-o rapport.json`) |
+| `-t, --timeout` | Timeout par source TI en secondes *(défaut: 10)* |
+| `--export` | Exporter les IOCs extraits : `stix2`, `misp`, `csv` |
+| `--export-file` | Chemin du fichier d'export d'IOCs |
+| `--offline` | Mode hors-ligne : désactive tous les appels API externes |
 
 ---
 
