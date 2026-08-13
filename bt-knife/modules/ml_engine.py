@@ -15,6 +15,27 @@ from ml.model import MLResult, ModelLoader
 from ml.features import collect_all_features
 
 
+MODEL_RELEASE_URL = "https://github.com/Tiemtore-dev/bt-knife/releases/download/v1.0.0/best_model_pipeline.pkl"
+
+
+def _download_model_if_missing(model_path: str) -> bool:
+    """Télécharge automatiquement le modèle ML depuis GitHub Releases s'il est absent."""
+    path = Path(model_path)
+    if path.exists():
+        return True
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    log.info("🤖 Modèle ML absent — Téléchargement depuis GitHub Release v1.0.0...")
+    try:
+        import urllib.request
+        urllib.request.urlretrieve(MODEL_RELEASE_URL, str(path))
+        log.info("✅ Modèle ML téléchargé avec succès (%s)", path.name)
+        return True
+    except Exception as e:
+        log.warning("⚠️ Impossible de télécharger le modèle ML depuis GitHub : %s", e)
+        return False
+
+
 class MLEngine:
     """
     Moteur ML de bt-knife.
@@ -39,10 +60,12 @@ class MLEngine:
         return self._loaded
 
     def load(self) -> bool:
-        """Charge le modèle ML. Retourne True si succès."""
+        """Charge le modèle ML. Télécharge automatiquement le modèle depuis GitHub si absent."""
         if not self.is_enabled:
             log.info("Moteur ML désactivé dans la configuration")
             return False
+
+        _download_model_if_missing(self._model_path)
 
         self._loader = ModelLoader(self._model_path, self._meta_path)
         self._loaded = self._loader.load()
