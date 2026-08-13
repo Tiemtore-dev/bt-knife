@@ -362,8 +362,6 @@ async def cmd_status(args):
     from rich.table import Table
     from rich.panel import Panel
 
-    console.print(BANNER.format(version=VERSION))
-
     all_sources = get_all_sources()
     enabled = [s for s in all_sources if s.enabled]
     disabled = [s for s in all_sources if not s.enabled]

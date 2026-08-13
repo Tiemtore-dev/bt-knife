@@ -14,11 +14,26 @@ from typing import Optional
 
 from dotenv import load_dotenv
 
-# ── Charger le fichier .env s'il existe ──────────────────────────────────────
+# ── Charger les variables d'environnement depuis .env ────────────────────────
 BASE_DIR = Path(__file__).resolve().parent
-_env_path = BASE_DIR / ".env"
-if _env_path.exists():
-    load_dotenv(_env_path)
+
+# Ordre de recherche du fichier .env :
+# 1. Répertoire de travail actuel (Path.cwd() / ".env")
+# 2. Répertoire du package/projet (BASE_DIR / ".env")
+# 3. Répertoire utilisateur (Path.home() / ".bt-knife.env" et Path.home() / ".env")
+_env_candidates = [
+    Path.cwd() / ".env",
+    BASE_DIR / ".env",
+    Path.home() / ".bt-knife.env",
+    Path.home() / ".env",
+]
+
+_env_loaded = False
+for _candidate in _env_candidates:
+    if _candidate.exists():
+        load_dotenv(_candidate, override=False)
+        _env_loaded = True
+
 
 
 # ══════════════════════════════════════════════════════════════════════════════
