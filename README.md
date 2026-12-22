@@ -7,6 +7,10 @@
 - **Menaces inconnues & dérives** : moteur comportemental **strictement par entité** (un modèle indépendant par utilisateur et un modèle indépendant par machine), combinant profils statistiques bayésiens, corrélations inter-champs, ML individuel (`Mahalanobis LedoitWolf`, `LOF`, `IsolationForest`, `OneClassSVM`, `hybrid log1p`), **Conformal Prediction douce** et **Risk-Based Alerting (RBA)**.
 - **Corroboration Sigma + Comportement** : les alertes connues (`sigma_rs`) et les écarts personnels (UEBA) sont fusionnés dans un score de risque cumulatif décroissant par entité (`corroborated` / `unknown_only` / `known_only`).
 
+### Interface Web (tableau de bord réel)
+
+![Tableau de bord bt-knife](docs/dashboard.png)
+
 ---
 
 ## 1. Architecture du dépôt

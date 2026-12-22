@@ -47,108 +47,100 @@ def _add_rounded(ax, x, y, w, h, fc=SURFACE, ec=BORDER, lw=1.2, r=0.02, zorder=2
 
 
 def build_hero() -> None:
-    fig = plt.figure(figsize=(16, 9), dpi=150, facecolor=BG)
-    ax = fig.add_axes([0, 0, 1, 1], facecolor=BG)
+    """Bannière éditoriale sobre et professionnelle (style GitHub/CNCF Security) :
+    fond uni `#0D1117` sans grille ni motifs, palette monochrome + un seul accent `#58A6FF`.
+    """
+    bg = "#0D1117"
+    surface = "#161B22"
+    border = "#30363D"
+    text_hi = "#F0F6FC"
+    text_mid = "#C9D1D9"
+    text_dim = "#8B949E"
+    accent = "#58A6FF"
+
+    fig = plt.figure(figsize=(16, 7.6), dpi=160, facecolor=bg)
+    ax = fig.add_axes([0, 0, 1, 1], facecolor=bg)
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.axis("off")
 
-    # Décor de grille subtil en arrière-plan
-    for gx in np.linspace(0.05, 0.95, 19):
-        ax.plot([gx, gx], [0.04, 0.96], color="#141C33", lw=0.6, zorder=0)
-    for gy in np.linspace(0.08, 0.92, 11):
-        ax.plot([0.04, 0.96], [gy, gy], color="#141C33", lw=0.6, zorder=0)
+    # Fine barre d'accentuation supérieure uniquement (aucune grille / aucun carré en arrière-plan)
+    ax.plot([0.055, 0.945], [0.915, 0.915], color=border, lw=1.0, zorder=1)
+    ax.plot([0.055, 0.145], [0.915, 0.915], color=accent, lw=2.4, solid_capstyle="round", zorder=2)
 
-    # Bandeau supérieur d'accentuation
-    ax.add_patch(FancyBboxPatch((0.04, 0.935), 0.92, 0.006, boxstyle="round,pad=0,rounding_size=0.003", fc=ACCENT, ec="none", zorder=1))
+    # Métadonnées sobrement alignées
+    ax.text(0.055, 0.858, "BT-KNIFE  ·  V1.0.0  ·  BLUE TEAM PLATFORM", color=text_dim,
+            fontsize=9.5, fontweight="bold", ha="left", va="center", zorder=3)
+    ax.text(0.945, 0.858, "FastAPI  ·  React / TypeScript  ·  7 Rust Engines", color=text_dim,
+            fontsize=9.5, ha="right", va="center", zorder=3)
 
-    # Badge version
-    _add_rounded(ax, 0.05, 0.84, 0.245, 0.048, fc="#1E2547", ec=ACCENT, lw=1.2, r=0.012)
-    ax.text(0.1725, 0.864, "BLUE TEAM PLATFORM  ·  v1.0.0", color="#A5B4FC", fontsize=10.5,
-            fontweight="bold", ha="center", va="center", zorder=3)
-
-    # Badge stack à droite
-    _add_rounded(ax, 0.675, 0.84, 0.275, 0.048, fc=SURFACE, ec=BORDER, lw=1.0, r=0.012)
-    ax.text(0.8125, 0.864, "FastAPI  ·  React/TS  ·  7 Rust Crates", color=CYAN, fontsize=10.5,
-            fontweight="bold", ha="center", va="center", zorder=3)
-
-    # Titre principal
-    ax.text(0.05, 0.755, "bt-knife", color=TEXT, fontsize=46, fontweight="bold", ha="left", va="center", zorder=3)
-    ax.text(0.285, 0.752, "Threat Intel  +  Sigma  +  UEBA / RBA", color=CYAN, fontsize=25, fontweight="bold", ha="left", va="center", zorder=3)
+    # Titre principal clair et explicite
+    ax.text(0.055, 0.752, "bt-knife", color=text_hi, fontsize=48, fontweight="bold",
+            ha="left", va="center", zorder=3)
+    ax.text(0.285, 0.742, "Corrélation hybride Sigma + UEBA / RBA", color=accent,
+            fontsize=22, fontweight="bold", ha="left", va="center", zorder=3)
     ax.text(
-        0.05, 0.688,
-        "Détection hybride locale : règles Sigma (connues) corroborées avec des profils comportementaux strictement par utilisateur et par machine (inconnues).",
-        color=MUTED, fontsize=12.8, ha="left", va="center", zorder=3,
+        0.055, 0.652,
+        "Plateforme locale d'investigation SOC et de détection d'anomalies : règles Sigma structurées pour les menaces connues,\n"
+        "modèles comportementaux strictement par utilisateur et par machine pour les dérives et menaces inconnues.",
+        color=text_mid, fontsize=12.3, ha="left", va="center", linespacing=1.55, zorder=3,
     )
 
-    # 4 cartes KPI avec chiffres EXACTEMENT vérifiés dans les JSON
+    # Bandeau sobre de 4 indicateurs séparés par de fins filets verticaux (pas de cartes multicolores)
+    ax.plot([0.055, 0.945], [0.558, 0.558], color=border, lw=1.0, zorder=1)
+    ax.plot([0.055, 0.945], [0.378, 0.378], color=border, lw=1.0, zorder=1)
     kpis = [
-        ("3 684", "Règles Sigma actives", "Filtrage logsource strict\n0 fuite inter-OS (dcsync : 0 FP)", ACCENT),
-        ("4,34 M", "Événements CERT r4.2", "1 000 users · 541 jours exacts\nlogon, device, file, email, LDAP", CYAN),
-        ("0,930", "ROC-AUC (4 sources)", "0,969 sur endpoint seul (Canal A)\nvs 0,841 IsolationForest global", EMERALD),
-        ("×8,0", "PR-AUC Sigma + RBA", "0,2836 vs 0,0355 Sigma seul\n93,1 % Ins@10/j · MTTD 0,0 j", AMBER),
+        ("3 684", "Règles Sigma actives", "Filtrage logsource strict · 0 fuite inter-OS"),
+        ("4,34 M", "Événements CERT r4.2", "1 000 utilisateurs · 541 jours exacts"),
+        ("0,930", "ROC-AUC (4 sources)", "0,969 endpoint seul · 0,841 global IF"),
+        ("×8,0", "PR-AUC Sigma + RBA", "0,2836 vs 0,0355 · 93,1 % Ins@10/j"),
     ]
-    card_w, gap = 0.212, 0.020
-    start_x = 0.05
-    for idx, (val, title, sub, col) in enumerate(kpis):
-        x = start_x + idx * (card_w + gap)
-        _add_rounded(ax, x, 0.43, card_w, 0.20, fc=SURFACE, ec=BORDER, lw=1.3, r=0.016)
-        ax.add_patch(FancyBboxPatch((x + 0.012, 0.618), card_w - 0.024, 0.007,
-                                    boxstyle="round,pad=0,rounding_size=0.003", fc=col, ec="none", zorder=3))
-        ax.text(x + 0.018, 0.565, val, color=col, fontsize=30, fontweight="bold", ha="left", va="center", zorder=3)
-        ax.text(x + 0.018, 0.512, title, color=TEXT, fontsize=12.5, fontweight="bold", ha="left", va="center", zorder=3)
-        ax.text(x + 0.018, 0.464, sub, color=MUTED, fontsize=9.8, ha="left", va="center", linespacing=1.45, zorder=3)
+    col_w = (0.945 - 0.055) / 4.0
+    for i, (val, label, detail) in enumerate(kpis):
+        x0 = 0.055 + i * col_w
+        if i > 0:
+            ax.plot([x0, x0], [0.402, 0.534], color=border, lw=0.9, zorder=1)
+        tx = x0 + (0.0 if i == 0 else 0.022)
+        ax.text(tx, 0.498, val, color=text_hi if i < 3 else accent, fontsize=27,
+                fontweight="bold", ha="left", va="center", zorder=3)
+        ax.text(tx, 0.443, label, color=text_mid, fontsize=10.8, fontweight="bold",
+                ha="left", va="center", zorder=3)
+        ax.text(tx, 0.405, detail, color=text_dim, fontsize=8.8, ha="left", va="center", zorder=3)
 
-    # Panneau Architecture en bas
-    _add_rounded(ax, 0.05, 0.095, 0.90, 0.275, fc=SURFACE, ec=BORDER, lw=1.2, r=0.016)
-    ax.text(0.072, 0.332, "PIPELINE HYBRIDE DE DÉTECTION ET DE CORROBORATION", color="#A5B4FC",
-            fontsize=10.5, fontweight="bold", ha="left", va="center", zorder=3)
+    # Architecture explicite en 4 étapes sobres et lisibles
+    ax.text(0.055, 0.330, "ARCHITECTURE DE DÉTECTION", color=text_dim,
+            fontsize=9.2, fontweight="bold", ha="left", va="center", zorder=3)
 
-    # Boîtes du pipeline (espace vertical généreux pour le routage sans croisement)
-    boxes = [
-        (0.072, 0.130, 0.145, 0.140, "Sources & Logs", "SSH / PAM / Apache\nWindows / Sysmon JSON\nPCAP · IOCs · LANL", "#253156", TEXT),
-        (0.258, 0.212, 0.175, 0.078, "sigma_rs (Rust)", "Menaces CONNUES · logsource", "#2B2252", "#C4B5FD"),
-        (0.258, 0.115, 0.175, 0.078, "parseur.py + HMAC", "Durées · gabarits · 0 rejet", "#143040", CYAN),
-        (0.474, 0.120, 0.195, 0.140, "Modèle par Entité", "1 profil / user · 1 / host\nCanal A (endpoint) + B (email)\nLedoitWolf · LOF · CUSUM", "#13352D", EMERALD),
-        (0.710, 0.130, 0.218, 0.140, "RBA & API / Web UI", "corroborated / unknown / known\nPOST /api/v1/analyze/behavioral\nReact 19 · Tailwind v4 · SQLite", "#3A2B12", AMBER),
+    stages = [
+        (0.055, 0.145, 0.185, 0.142, "01  ·  Ingestion", "Logs SSH / PAM / Apache\nWindows & Sysmon JSON\nPCAP · IOCs · LANL"),
+        (0.285, 0.145, 0.195, 0.142, "02  ·  Menaces connues", "sigma_rs (Rust)\nlogsource + champs JSON\nsnort_rs · yara_rs · TI"),
+        (0.525, 0.145, 0.195, 0.142, "03  ·  Profils par entité", "1 modèle / user · 1 / host\nCanal A endpoint · B email\nLedoitWolf · LOF · CUSUM"),
+        (0.765, 0.145, 0.180, 0.142, "04  ·  Corroboration RBA", "Score cumulatif décroissant\ncorroborated / unknown\nAPI FastAPI + Web UI"),
     ]
-    for bx, by, bw, bh, btitle, bsub, bfc, bcol in boxes:
-        _add_rounded(ax, bx, by, bw, bh, fc=bfc, ec=bcol, lw=1.3, r=0.012, zorder=3)
-        if bh > 0.10:
-            ax.text(bx + bw / 2, by + bh * 0.72, btitle, color=bcol, fontsize=11.3, fontweight="bold", ha="center", va="center", zorder=4)
-            ax.text(bx + bw / 2, by + bh * 0.34, bsub, color=TEXT, fontsize=9.0, ha="center", va="center", linespacing=1.4, zorder=4)
-        else:
-            ax.text(bx + bw / 2, by + bh * 0.64, btitle, color=bcol, fontsize=10.8, fontweight="bold", ha="center", va="center", zorder=4)
-            ax.text(bx + bw / 2, by + bh * 0.27, bsub, color=TEXT, fontsize=8.6, ha="center", va="center", zorder=4)
+    for idx, (bx, by, bw, bh, title, body) in enumerate(stages):
+        _add_rounded(ax, bx, by, bw, bh, fc=surface, ec=border, lw=1.1, r=0.010, zorder=2)
+        if idx == 3:
+            ax.add_patch(FancyBboxPatch((bx, by + bh - 0.008), bw, 0.008,
+                                        boxstyle="round,pad=0,rounding_size=0.004", fc=accent, ec="none", zorder=3))
+        ax.text(bx + 0.015, by + bh - 0.032, title, color=accent if idx == 3 else text_hi,
+                fontsize=10.0, fontweight="bold", ha="left", va="center", zorder=3)
+        ax.text(bx + 0.015, by + 0.052, body, color=text_dim, fontsize=8.8,
+                ha="left", va="center", linespacing=1.48, zorder=3)
 
-    # Flèches directes (parseur + modèle -> RBA)
-    direct_arrows = [
-        ((0.219, 0.222), (0.256, 0.250), "#C4B5FD"),
-        ((0.219, 0.175), (0.256, 0.154), CYAN),
-        ((0.435, 0.154), (0.472, 0.175), CYAN),
-        ((0.671, 0.190), (0.708, 0.190), EMERALD),
-    ]
-    for p1, p2, col in direct_arrows:
-        arr = FancyArrowPatch(p1, p2, arrowstyle="-|>,head_length=6,head_width=4", color=col, lw=1.8, zorder=5)
-        ax.add_patch(arr)
+    # Flèches sobres entre les 4 étapes
+    for x1, x2 in ((0.242, 0.282), (0.482, 0.522), (0.722, 0.762)):
+        ax.add_patch(FancyArrowPatch((x1, 0.216), (x2, 0.216),
+                                     arrowstyle="-|>,head_length=5,head_width=3.5",
+                                     color=text_dim, lw=1.3, zorder=4))
 
-    # Flèche orthogonale au-dessus de "Modèle par Entité" pour sigma_rs -> RBA (0 croisement de texte !)
-    path_x = [0.435, 0.453, 0.453, 0.690, 0.690]
-    path_y = [0.251, 0.251, 0.296, 0.296, 0.236]
-    ax.plot(path_x, path_y, color="#C4B5FD", lw=1.9, solid_joinstyle="round", zorder=5)
-    ax.add_patch(FancyArrowPatch((0.690, 0.236), (0.708, 0.236), arrowstyle="-|>,head_length=6,head_width=4", color="#C4B5FD", lw=1.9, zorder=5))
-    ax.text(0.5715, 0.305, "hits Sigma (user, host, jour, règle)", color="#C4B5FD", fontsize=8.2, ha="center", va="bottom", fontweight="bold", zorder=5)
+    # Pied de page minimaliste
+    ax.plot([0.055, 0.945], [0.090, 0.090], color=border, lw=0.9, zorder=1)
+    ax.text(0.055, 0.052, "Évalué sur jeux réels isolés : CERT r4.2 · SEA · ADFA-LD · OpenStack · AWSCTD · BGL · OTRF · Loghub",
+            color=text_dim, fontsize=8.9, ha="left", va="center", zorder=3)
+    ax.text(0.945, 0.052, "github.com/Tiemtore-dev/bt-knife",
+            color=accent, fontsize=9.0, fontweight="bold", ha="right", va="center", zorder=3)
 
-    # Pied de page propre
-    ax.text(
-        0.05, 0.048,
-        "Métriques vérifiées sur données réelles isolées (CERT r4.2, SEA, ADFA-LD, OpenStack, AWSCTD, BGL, OTRF, Loghub)  ·  Zéro pickle  ·  CSP stricte & Auth HMAC",
-        color=MUTED, fontsize=9.5, ha="left", va="center", zorder=3,
-    )
-    ax.text(0.95, 0.048, "github.com/Tiemtore-dev/bt-knife", color="#818CF8", fontsize=9.5,
-            fontweight="bold", ha="right", va="center", zorder=3)
-
-    fig.savefig(HERO_OUT, dpi=150, facecolor=BG)
+    fig.savefig(HERO_OUT, dpi=160, facecolor=bg)
     plt.close(fig)
     print(f"Hero saved: {HERO_OUT}")
 
