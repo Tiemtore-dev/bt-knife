@@ -104,6 +104,8 @@ Journaux bruts (SSH, Sysmon, Windows, Apache, LANL, CSV, KV)
 
 ## 3. Synthèse des résultats vérifiés
 
+![Synthèse des benchmarks bt-knife](docs/benchmarks_overview.png)
+
 ### 3.1 CERT Insider Threat r4.2 (`4 335 799` événements réels, `1 000` users, `541` jours exacts observables)
 
 Apprentissage propre `train_days = 120` (0 incident avant J160) — **`245 292` jours-utilisateurs** évalués (`http.csv` 14,5 Go exclu pour espace disque local).
@@ -152,6 +154,21 @@ Apprentissage propre `train_days = 120` (0 incident avant J160) — **`245 292` 
 | `psremoting` (`4 284` evs) | bruit massif | **`220` hits (`0,051`/ev, `140 ms`)** |
 | `sharpwmi` (`2 343` evs) | bruit massif | **`4` hits (`0,002`/ev, `163 ms`)** |
 | `OpenSSH_2k.log` / `Linux_2k.log` / `Apache_2k.log` | — | **`1 257` / `490` / `0` hits** (`21–39 ms`) |
+
+### 3.5 Positionnement face à la littérature et aux autres modèles (CERT r4.2)
+
+| Famille de modèles | Paradigme | Utilise `http.csv` ? | ROC-AUC | Remarque d'équité / portée |
+|---|---|---|---:|---|
+| `IsolationForest GLOBAL` *(contre-témoin ici)* | Non supervisé global | Non | `0,841` | Sans identité : `PR-AUC 0,0129` (×9 plus faible que RBA) |
+| Baselines plates (OCSVM, HMM) *(littérature)* | Non supervisé | Variable | `0,83 – 0,89` | Dépassées par notre modèle multi-canal par entité |
+| Autoencodeur + IsolationForest *(littérature)* | Non supervisé | Oui | `0,887 – 0,903` | Dépassé malgré l'absence de `http.csv` chez nous |
+| **Notre `MULTI-CANAL MAX(A,B)`** | **Non supervisé / entité** | **Non** | **`0,930`** | **`PR-AUC 0,1088` · `87,5 %` Ins@10/j · explicable** |
+| **Notre Canal A (endpoint pur)** | **Non supervisé / entité** | **Non** | **`0,969`** | Mesuré sur les `322` jours `logon/device/file` |
+| Transformer Encoder (ex. UBS, arXiv 2025/26) | Non supervisé séquentiel | Oui | `~0,950` | Plus lourd ; nécessite des séquences longues d'entraînement |
+| Hybrides GNN + Bi-LSTM *(littérature)* | Non supervisé graphe | Oui | `0,95 – 0,98` | Capte les chemins multi-sauts (prochaine évolution ciblée) |
+| XGBoost / CatBoost *(littérature supervisée)* | **Supervisé (labels requis)** | Oui | `> 0,99` | Non comparable : exige des attaques déjà étiquetées |
+
+> **Précaution de lecture :** plusieurs articles académiques rapportent des `F1` de `96–98 %` sur des jeux **rééquilibrés**. Sur la vraie rareté opérationnelle de CERT r4.2 (`0,22 %` de jours positifs), les vraies métriques SOC sont **`PR-AUC`**, **`Precision@K/j`** et **`MTTD`** — c'est pourquoi le couplage **`Sigma + RBA`** (`PR-AUC 0,2836`, `93,1 % Ins@10/j`, `MTTD 0,0 j`) est mis en avant ici en toute transparence.
 
 ---
 
