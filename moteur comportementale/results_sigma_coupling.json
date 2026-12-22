@@ -1,0 +1,379 @@
+{
+  "experiment_a_otrf_sigma": {
+    "mimikatz": {
+      "events": 6026,
+      "total_hits": 0,
+      "hits_per_event": 0.0,
+      "unique_rules": 0,
+      "levels": {},
+      "top_rules": [],
+      "top_users": [],
+      "top_hosts": []
+    },
+    "ntdsutil": {
+      "events": 11184,
+      "total_hits": 15,
+      "hits_per_event": 0.0013,
+      "unique_rules": 8,
+      "levels": {
+        "high": 8,
+        "informational": 1,
+        "medium": 4,
+        "low": 2
+      },
+      "top_rules": [
+        {
+          "title": "Suspicious Volume Shadow Copy Vssapi.dll Load",
+          "count": 3
+        },
+        {
+          "title": "Potentially Suspicious Volume Shadow Copy Vsstrace.dll Load",
+          "count": 3
+        },
+        {
+          "title": "Suspicious Volume Shadow Copy VSS_PS.dll Load",
+          "count": 3
+        },
+        {
+          "title": "Suspicious Process Patterns NTDS.DIT Exfil",
+          "count": 2
+        },
+        {
+          "title": "Suspicious High IntegrityLevel Conhost Legacy Option",
+          "count": 1
+        }
+      ],
+      "top_users": [
+        [
+          "PANDALAB\\Administrator",
+          7
+        ],
+        [
+          "NT AUTHORITY\\SYSTEM",
+          7
+        ],
+        [
+          "-",
+          1
+        ]
+      ],
+      "top_hosts": [
+        [
+          "DC01.pandalab.com",
+          15
+        ]
+      ]
+    },
+    "dcsync": {
+      "events": 869,
+      "total_hits": 0,
+      "hits_per_event": 0.0,
+      "unique_rules": 0,
+      "levels": {},
+      "top_rules": [],
+      "top_users": [],
+      "top_hosts": []
+    },
+    "psremoting": {
+      "events": 4284,
+      "total_hits": 102,
+      "hits_per_event": 0.0238,
+      "unique_rules": 8,
+      "levels": {
+        "high": 95,
+        "medium": 5,
+        "informational": 2
+      },
+      "top_rules": [
+        {
+          "title": "Suspicious Svchost Process Access",
+          "count": 79
+        },
+        {
+          "title": "Remote LSASS Process Access Through Windows Remote Management",
+          "count": 12
+        },
+        {
+          "title": "Potential Remote PowerShell Session Initiated",
+          "count": 3
+        },
+        {
+          "title": "PSScriptPolicyTest Creation By Uncommon Process",
+          "count": 2
+        },
+        {
+          "title": "Alternate PowerShell Hosts Pipe",
+          "count": 2
+        }
+      ],
+      "top_users": [
+        [
+          "THESHIRE\\pgustavo",
+          3
+        ]
+      ],
+      "top_hosts": [
+        [
+          "WORKSTATION6.theshire.local",
+          95
+        ],
+        [
+          "WORKSTATION5.theshire.local",
+          7
+        ]
+      ]
+    },
+    "sharpwmi": {
+      "events": 2343,
+      "total_hits": 4,
+      "hits_per_event": 0.0017,
+      "unique_rules": 3,
+      "levels": {
+        "high": 2,
+        "medium": 1,
+        "informational": 1
+      },
+      "top_rules": [
+        {
+          "title": "HackTool - Covenant PowerShell Launcher",
+          "count": 2
+        },
+        {
+          "title": "WmiPrvSE Spawned A Process",
+          "count": 1
+        },
+        {
+          "title": "Suspicious High IntegrityLevel Conhost Legacy Option",
+          "count": 1
+        }
+      ],
+      "top_users": [
+        [
+          "THESHIRE\\pgustavo",
+          3
+        ],
+        [
+          "pgustavo",
+          1
+        ]
+      ],
+      "top_hosts": [
+        [
+          "WORKSTATION6.theshire.local",
+          4
+        ]
+      ]
+    },
+    "_sigma_rs_raw_audit_200_lines": {
+      "mimikatz": {
+        "total_hits": 5307,
+        "hits_per_event": 26.54,
+        "unique_rules": 88,
+        "off_platform_examples": [
+          "OneLogin User Assumed Another User",
+          "HTTP Request With Empty User Agent",
+          "Linux Keylogging with Pam.d"
+        ]
+      },
+      "ntdsutil": {
+        "total_hits": 3406,
+        "hits_per_event": 17.03,
+        "unique_rules": 87
+      },
+      "dcsync": {
+        "total_hits": 5505,
+        "hits_per_event": 27.53,
+        "unique_rules": 87
+      },
+      "root_cause": "bt-knife/engines/sigma_rs/src/lib.rs parses `logsource` in SigmaRuleRaw but discards it in compile_sigma_rule()"
+    }
+  },
+  "experiment_b_cert_coupling": {
+    "R1_zero_day_0pct_sigma": {
+      "Sigma seul": {
+        "roc_auc": 0.5062,
+        "pr_auc": 0.0023,
+        "tpr@1%fpr": 0.0074,
+        "tpr@5%fpr": 0.0555,
+        "prec@5/j": 0.0026,
+        "day_rec@5/j": 0.0092,
+        "ins_rec@5/j": 0.0694,
+        "mttd_med@5/j": 15.0,
+        "S1_ins@5/j": 0.067,
+        "S2_ins@5/j": 0.1,
+        "S3_ins@5/j": 0.0,
+        "prec@10/j": 0.0029,
+        "day_rec@10/j": 0.0203,
+        "ins_rec@10/j": 0.1528,
+        "mttd_med@10/j": 8.0,
+        "S1_ins@10/j": 0.167,
+        "S2_ins@10/j": 0.167,
+        "S3_ins@10/j": 0.083
+      },
+      "Comportement seul (RBA)": {
+        "roc_auc": 0.8484,
+        "pr_auc": 0.1139,
+        "tpr@1%fpr": 0.3678,
+        "tpr@5%fpr": 0.5582,
+        "prec@5/j": 0.0807,
+        "day_rec@5/j": 0.2847,
+        "ins_rec@5/j": 0.7083,
+        "mttd_med@5/j": 0.0,
+        "S1_ins@5/j": 0.967,
+        "S2_ins@5/j": 0.467,
+        "S3_ins@5/j": 0.667,
+        "prec@10/j": 0.0485,
+        "day_rec@10/j": 0.342,
+        "ins_rec@10/j": 0.7778,
+        "mttd_med@10/j": 0.0,
+        "S1_ins@10/j": 1.0,
+        "S2_ins@10/j": 0.533,
+        "S3_ins@10/j": 0.833
+      },
+      "Couplé Sigma+Comportement": {
+        "roc_auc": 0.8484,
+        "pr_auc": 0.1139,
+        "tpr@1%fpr": 0.3678,
+        "tpr@5%fpr": 0.5582,
+        "prec@5/j": 0.0807,
+        "day_rec@5/j": 0.2847,
+        "ins_rec@5/j": 0.7083,
+        "mttd_med@5/j": 0.0,
+        "S1_ins@5/j": 0.967,
+        "S2_ins@5/j": 0.467,
+        "S3_ins@5/j": 0.667,
+        "prec@10/j": 0.0485,
+        "day_rec@10/j": 0.342,
+        "ins_rec@10/j": 0.7778,
+        "mttd_med@10/j": 0.0,
+        "S1_ins@10/j": 1.0,
+        "S2_ins@10/j": 0.533,
+        "S3_ins@10/j": 0.833
+      }
+    },
+    "R2_soc_mixte_40pct_sigma_1pct_fp": {
+      "Sigma seul": {
+        "roc_auc": 0.691,
+        "pr_auc": 0.0355,
+        "tpr@1%fpr": 0.3882,
+        "tpr@5%fpr": 0.4251,
+        "prec@5/j": 0.0561,
+        "day_rec@5/j": 0.1978,
+        "ins_rec@5/j": 0.7222,
+        "mttd_med@5/j": 4.5,
+        "S1_ins@5/j": 0.6,
+        "S2_ins@5/j": 0.9,
+        "S3_ins@5/j": 0.583,
+        "prec@10/j": 0.0475,
+        "day_rec@10/j": 0.3346,
+        "ins_rec@10/j": 0.8333,
+        "mttd_med@10/j": 1.0,
+        "S1_ins@10/j": 0.733,
+        "S2_ins@10/j": 1.0,
+        "S3_ins@10/j": 0.667
+      },
+      "Comportement seul (RBA)": {
+        "roc_auc": 0.8484,
+        "pr_auc": 0.1139,
+        "tpr@1%fpr": 0.3678,
+        "tpr@5%fpr": 0.5582,
+        "prec@5/j": 0.0807,
+        "day_rec@5/j": 0.2847,
+        "ins_rec@5/j": 0.7083,
+        "mttd_med@5/j": 0.0,
+        "S1_ins@5/j": 0.967,
+        "S2_ins@5/j": 0.467,
+        "S3_ins@5/j": 0.667,
+        "prec@10/j": 0.0485,
+        "day_rec@10/j": 0.342,
+        "ins_rec@10/j": 0.7778,
+        "mttd_med@10/j": 0.0,
+        "S1_ins@10/j": 1.0,
+        "S2_ins@10/j": 0.533,
+        "S3_ins@10/j": 0.833
+      },
+      "Couplé Sigma+Comportement": {
+        "roc_auc": 0.9461,
+        "pr_auc": 0.2836,
+        "tpr@1%fpr": 0.4658,
+        "tpr@5%fpr": 0.7542,
+        "prec@5/j": 0.1215,
+        "day_rec@5/j": 0.4288,
+        "ins_rec@5/j": 0.8889,
+        "mttd_med@5/j": 0.0,
+        "S1_ins@5/j": 0.9,
+        "S2_ins@5/j": 0.967,
+        "S3_ins@5/j": 0.667,
+        "prec@10/j": 0.0692,
+        "day_rec@10/j": 0.488,
+        "ins_rec@10/j": 0.9306,
+        "mttd_med@10/j": 0.0,
+        "S1_ins@10/j": 0.933,
+        "S2_ins@10/j": 1.0,
+        "S3_ins@10/j": 0.75
+      }
+    },
+    "R3_sigma_bruite_40pct_sigma_5pct_fp": {
+      "Sigma seul": {
+        "roc_auc": 0.6708,
+        "pr_auc": 0.0092,
+        "tpr@1%fpr": 0.0813,
+        "tpr@5%fpr": 0.3826,
+        "prec@5/j": 0.0152,
+        "day_rec@5/j": 0.0536,
+        "ins_rec@5/j": 0.2917,
+        "mttd_med@5/j": 12.0,
+        "S1_ins@5/j": 0.233,
+        "S2_ins@5/j": 0.4,
+        "S3_ins@5/j": 0.167,
+        "prec@10/j": 0.0149,
+        "day_rec@10/j": 0.1054,
+        "ins_rec@10/j": 0.5139,
+        "mttd_med@10/j": 8.0,
+        "S1_ins@10/j": 0.333,
+        "S2_ins@10/j": 0.733,
+        "S3_ins@10/j": 0.417
+      },
+      "Comportement seul (RBA)": {
+        "roc_auc": 0.8484,
+        "pr_auc": 0.1139,
+        "tpr@1%fpr": 0.3678,
+        "tpr@5%fpr": 0.5582,
+        "prec@5/j": 0.0807,
+        "day_rec@5/j": 0.2847,
+        "ins_rec@5/j": 0.7083,
+        "mttd_med@5/j": 0.0,
+        "S1_ins@5/j": 0.967,
+        "S2_ins@5/j": 0.467,
+        "S3_ins@5/j": 0.667,
+        "prec@10/j": 0.0485,
+        "day_rec@10/j": 0.342,
+        "ins_rec@10/j": 0.7778,
+        "mttd_med@10/j": 0.0,
+        "S1_ins@10/j": 1.0,
+        "S2_ins@10/j": 0.533,
+        "S3_ins@10/j": 0.833
+      },
+      "Couplé Sigma+Comportement": {
+        "roc_auc": 0.8806,
+        "pr_auc": 0.1561,
+        "tpr@1%fpr": 0.3623,
+        "tpr@5%fpr": 0.4732,
+        "prec@5/j": 0.0754,
+        "day_rec@5/j": 0.2662,
+        "ins_rec@5/j": 0.8472,
+        "mttd_med@5/j": 1.0,
+        "S1_ins@5/j": 0.9,
+        "S2_ins@5/j": 0.867,
+        "S3_ins@5/j": 0.667,
+        "prec@10/j": 0.0488,
+        "day_rec@10/j": 0.3438,
+        "ins_rec@10/j": 0.8889,
+        "mttd_med@10/j": 0.0,
+        "S1_ins@10/j": 0.933,
+        "S2_ins@10/j": 0.9,
+        "S3_ins@10/j": 0.75
+      }
+    }
+  }
+}

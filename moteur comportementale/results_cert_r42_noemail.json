@@ -1,0 +1,113 @@
+{
+  "dataset": "CERT Insider Threat r4.2 (logon+device+file+email+LDAP, hors http.csv)",
+  "train_days": 120,
+  "total_eval_user_days": 245282,
+  "malicious_user_days": 1364,
+  "valid_insiders": 70,
+  "raw_stats": {
+    "logon_rows": 854859,
+    "device_rows": 405380,
+    "file_rows": 445581
+  },
+  "metrics": {
+    "règle : PC étranger + USB nuit": {
+      "day_tpr_at_1pct_fpr": 0.077,
+      "day_tpr_at_5pct_fpr": 0.1312,
+      "day_roc_auc": 0.5434,
+      "user_recall_at_5pct_fpr": 0.6571,
+      "scen_1_user_recall@5pct": 0.933,
+      "scen_2_user_recall@5pct": 0.267,
+      "scen_3_user_recall@5pct": 1.0
+    },
+    "IsolationForest GLOBAL (contre-témoin)": {
+      "day_tpr_at_1pct_fpr": 0.0528,
+      "day_tpr_at_5pct_fpr": 0.1166,
+      "day_roc_auc": 0.8165,
+      "user_recall_at_5pct_fpr": 0.7429,
+      "scen_1_user_recall@5pct": 0.933,
+      "scen_2_user_recall@5pct": 0.467,
+      "scen_3_user_recall@5pct": 1.0
+    },
+    "baseline v2 par user": {
+      "day_tpr_at_1pct_fpr": 0.0484,
+      "day_tpr_at_5pct_fpr": 0.2339,
+      "day_roc_auc": 0.563,
+      "user_recall_at_5pct_fpr": 0.9857,
+      "scen_1_user_recall@5pct": 1.0,
+      "scen_2_user_recall@5pct": 0.967,
+      "scen_3_user_recall@5pct": 1.0
+    },
+    "baseline v2 + CUSUM": {
+      "day_tpr_at_1pct_fpr": 0.0484,
+      "day_tpr_at_5pct_fpr": 0.283,
+      "day_roc_auc": 0.6204,
+      "user_recall_at_5pct_fpr": 0.9714,
+      "scen_1_user_recall@5pct": 1.0,
+      "scen_2_user_recall@5pct": 0.933,
+      "scen_3_user_recall@5pct": 1.0
+    },
+    "baseline v2 + pairs LDAP": {
+      "day_tpr_at_1pct_fpr": 0.0477,
+      "day_tpr_at_5pct_fpr": 0.2493,
+      "day_roc_auc": 0.6041,
+      "user_recall_at_5pct_fpr": 0.9857,
+      "scen_1_user_recall@5pct": 1.0,
+      "scen_2_user_recall@5pct": 0.967,
+      "scen_3_user_recall@5pct": 1.0
+    },
+    "ML per-user : mahalanobis (LedoitWolf)": {
+      "day_tpr_at_1pct_fpr": 0.1004,
+      "day_tpr_at_5pct_fpr": 0.2119,
+      "day_roc_auc": 0.6086,
+      "user_recall_at_5pct_fpr": 0.9571,
+      "scen_1_user_recall@5pct": 0.967,
+      "scen_2_user_recall@5pct": 1.0,
+      "scen_3_user_recall@5pct": 0.8
+    },
+    "ML per-user : iforest": {
+      "day_tpr_at_1pct_fpr": 0.0755,
+      "day_tpr_at_5pct_fpr": 0.1642,
+      "day_roc_auc": 0.6199,
+      "user_recall_at_5pct_fpr": 0.7857,
+      "scen_1_user_recall@5pct": 0.767,
+      "scen_2_user_recall@5pct": 0.933,
+      "scen_3_user_recall@5pct": 0.4
+    },
+    "ML per-user : lof": {
+      "day_tpr_at_1pct_fpr": 0.121,
+      "day_tpr_at_5pct_fpr": 0.2771,
+      "day_roc_auc": 0.6274,
+      "user_recall_at_5pct_fpr": 0.9,
+      "scen_1_user_recall@5pct": 0.967,
+      "scen_2_user_recall@5pct": 1.0,
+      "scen_3_user_recall@5pct": 0.4
+    },
+    "ML per-user : hybride + CUSUM": {
+      "day_tpr_at_1pct_fpr": 0.0968,
+      "day_tpr_at_5pct_fpr": 0.2412,
+      "day_roc_auc": 0.6304,
+      "user_recall_at_5pct_fpr": 1.0,
+      "scen_1_user_recall@5pct": 1.0,
+      "scen_2_user_recall@5pct": 1.0,
+      "scen_3_user_recall@5pct": 1.0
+    },
+    "ML per-user : hybride + CUSUM + LDAP": {
+      "day_tpr_at_1pct_fpr": 0.0968,
+      "day_tpr_at_5pct_fpr": 0.2478,
+      "day_roc_auc": 0.6435,
+      "user_recall_at_5pct_fpr": 1.0,
+      "scen_1_user_recall@5pct": 1.0,
+      "scen_2_user_recall@5pct": 1.0,
+      "scen_3_user_recall@5pct": 1.0
+    },
+    "hasard (témoin)": {
+      "day_tpr_at_1pct_fpr": 0.011,
+      "day_tpr_at_5pct_fpr": 0.0543,
+      "day_roc_auc": 0.507,
+      "user_recall_at_5pct_fpr": 0.4714,
+      "scen_1_user_recall@5pct": 0.233,
+      "scen_2_user_recall@5pct": 0.833,
+      "scen_3_user_recall@5pct": 0.1
+    }
+  }
+}

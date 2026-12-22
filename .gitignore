@@ -48,3 +48,22 @@ htmlcov/
 *.html
 output/
 reports/
+
+# API / Runtime / Frontend
+.bt-knife-api.token
+bt-knife-watch-state.json
+*.db
+*.db-wal
+*.db-shm
+node_modules/
+bt-knife-web/dist/
+bt-knife-web/tsconfig.tsbuildinfo
+!bt-knife-web/index.html
+
+# Moteur comportemental (jeux de données lourds et artefacts temporaires)
+moteur comportementale/data/
+moteur comportementale/out_*/
+moteur comportementale/cache_*.pkl
+moteur comportementale/res_*.pkl
+moteur comportementale/auth_*.log
+moteur comportementale/evenements.jsonl

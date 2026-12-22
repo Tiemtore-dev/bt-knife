@@ -910,6 +910,8 @@ async def reconstruct_attack(
     log_path: Optional[str] = None,
     timeout: int = 10,
     max_iocs: int = 20,
+    sigma_engine=None,
+    snort_engine=None,
 ) -> dict:
     """
     Fonction principale : analyse les sources et reconstruit l'attaque.
@@ -937,6 +939,7 @@ async def reconstruct_attack(
             auto_analyze=False,  # Pas d'auto-analyse TI (trop lent)
             timeout=timeout,
             max_iocs=max_iocs,
+            snort_engine=snort_engine,
         )
 
         if "error" not in pcap_result:
@@ -964,10 +967,13 @@ async def reconstruct_attack(
 
         # Scanner avec Sigma
         try:
-            from modules.sigma_engine import SigmaEngine
-            from pathlib import Path
-            base_dir = Path(__file__).resolve().parent.parent
-            sigma = SigmaEngine(str(base_dir / "sigma_rules"))
+            if sigma_engine is not None:
+                sigma = sigma_engine
+            else:
+                from modules.sigma_engine import SigmaEngine
+                from pathlib import Path
+                base_dir = Path(__file__).resolve().parent.parent
+                sigma = SigmaEngine(str(base_dir / "sigma_rules"))
             if sigma.rules:
                 sigma_result = sigma.scan_file(log_path)
                 sigma_alerts = sigma_result.get("alerts", [])

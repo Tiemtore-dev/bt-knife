@@ -26,7 +26,7 @@ async def _query_nvd(cve_id: str, timeout: int = 10) -> dict:
         async with aiohttp.ClientSession(
             timeout=aiohttp.ClientTimeout(total=timeout)
         ) as session:
-            async with session.get(url, ssl=False) as resp:
+            async with session.get(url, ssl=True) as resp:
                 if resp.status == 200:
                     data = await resp.json(content_type=None)
                     vulns = data.get("vulnerabilities", [])
@@ -111,7 +111,7 @@ async def _query_circl(cve_id: str, timeout: int = 10) -> dict:
         async with aiohttp.ClientSession(
             timeout=aiohttp.ClientTimeout(total=timeout)
         ) as session:
-            async with session.get(url, ssl=False) as resp:
+            async with session.get(url, ssl=True) as resp:
                 if resp.status == 200:
                     data = await resp.json(content_type=None)
                     if data:
@@ -139,7 +139,7 @@ async def _check_exploit_db(cve_id: str, timeout: int = 10) -> dict:
         async with aiohttp.ClientSession(
             timeout=aiohttp.ClientTimeout(total=timeout)
         ) as session:
-            async with session.get(url, ssl=False) as resp:
+            async with session.get(url, ssl=True) as resp:
                 if resp.status == 200:
                     data = await resp.json(content_type=None)
                     if data and isinstance(data, list) and len(data) > 0:

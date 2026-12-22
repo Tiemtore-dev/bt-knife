@@ -1,20 +1,18 @@
 """
-modules/log_analyzer.py — Module d'analyse de logs.
-══════════════════════════════════════════════════
-Extrait les IOCs (IPs, domaines, URLs, hashes) d'un fichier de log
-et les analyse via les modules correspondants.
-Supporte nginx, Apache, syslog et formats génériques.
+modules/log_analyzer.py - Module d'analyse de logs.
+Extraction d'IOCs via le moteur Rust (log_analyzer_rs) avec mmap.
+Analyse des IOCs extraits via les modules Python (appels API).
 """
 
 import asyncio
-import re
 import time
-from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
 from core.logger import log
-from core.utils import extract_iocs, is_valid_ip, is_valid_domain, is_valid_url
+from core.utils import is_valid_ip, is_valid_domain
+
+import log_analyzer_rs
 
 
 async def analyze_log(
@@ -30,10 +28,10 @@ async def analyze_log(
         filepath: Chemin vers le fichier de log
         extract_only: Si True, extraction uniquement (pas d'analyse)
         timeout: Timeout par source
-        max_iocs: Nombre max d'IOCs à analyser
+        max_iocs: Nombre max d'IOCs a analyser
 
     Returns:
-        Dict avec IOCs extraits et résultats d'analyse
+        Dict avec IOCs extraits et resultats d'analyse
     """
     start_time = time.time()
     path = Path(filepath)
@@ -41,7 +39,7 @@ async def analyze_log(
     if not path.exists():
         return {"error": f"Fichier introuvable : {filepath}"}
 
-    log.info("📋 Analyse de log : %s", filepath)
+    log.info("Analyse de log : %s", filepath)
 
     result = {
         "meta": {
@@ -56,67 +54,32 @@ async def analyze_log(
         },
     }
 
-    # ── Lire et extraire les IOCs ────────────────────────────────────────
+    # Extraction d'IOCs via le moteur Rust (mmap + regex compile)
     try:
-        with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
-            content = f.read()
+        parsed = log_analyzer_rs.parse_log_file(filepath, max_iocs)
     except Exception as e:
         return {"error": f"Impossible de lire le fichier : {e}"}
 
-    lines = content.splitlines()
-    result["log_stats"] = {
-        "total_lines": len(lines),
-        "file_size": path.stat().st_size,
-    }
+    result["log_stats"] = parsed.get("log_stats", {})
+    result["extracted_iocs"] = parsed.get("extracted_iocs", {})
 
-    # Extraire les IOCs
-    all_iocs = extract_iocs(content)
-
-    # Dédupliquer et compter les occurrences
-    ip_counter = Counter(all_iocs.get("ipv4", []))
-    url_counter = Counter(all_iocs.get("url", []))
-    domain_counter = Counter(all_iocs.get("domain", []))
-    hash_md5 = list(set(all_iocs.get("md5", [])))
-    hash_sha256 = list(set(all_iocs.get("sha256", [])))
-
-    # Filtrer les IPs valides
-    valid_ips = [ip for ip in ip_counter.keys() if is_valid_ip(ip)]
-
-    result["extracted_iocs"] = {
-        "ips": {
-            "count": len(valid_ips),
-            "top": [{"value": ip, "occurrences": ip_counter[ip]}
-                    for ip in sorted(valid_ips, key=lambda x: ip_counter[x], reverse=True)[:max_iocs]],
-        },
-        "urls": {
-            "count": len(url_counter),
-            "top": [{"value": url, "occurrences": url_counter[url]}
-                    for url in sorted(url_counter, key=url_counter.get, reverse=True)[:max_iocs]],
-        },
-        "domains": {
-            "count": len(domain_counter),
-            "top": [{"value": d, "occurrences": domain_counter[d]}
-                    for d in sorted(domain_counter, key=domain_counter.get, reverse=True)[:max_iocs]],
-        },
-        "hashes": {
-            "md5": hash_md5[:max_iocs],
-            "sha256": hash_sha256[:max_iocs],
-        },
-    }
-
-    # ── Si extraction uniquement, retourner ici ──────────────────────────
+    # Si extraction uniquement, retourner ici
     if extract_only:
         result["analysis"] = {"skipped": True, "reason": "--extract-iocs mode"}
         result["meta"]["scan_duration_ms"] = int((time.time() - start_time) * 1000)
         return result
 
-    # ── Analyse des IOCs extraits ────────────────────────────────────────
-    log.info("🔍 Analyse des IOCs extraits...")
+    # Analyse des IOCs extraits (appels API - reste en Python)
+    log.info("Analyse des IOCs extraits...")
 
     analysis_results = {"ips": [], "urls": [], "domains": []}
+    iocs = result["extracted_iocs"]
 
     # Analyser les top IPs
-    top_ips = valid_ips[:min(max_iocs, 10)]
+    top_ips_data = iocs.get("ips", {}).get("top", [])
+    top_ips = [d["value"] for d in top_ips_data[:min(max_iocs, 10)] if is_valid_ip(d["value"])]
+    ip_occurrences = {d["value"]: d["occurrences"] for d in top_ips_data}
+
     if top_ips:
         from modules.ip_analyzer import analyze_ip
         ip_tasks = [analyze_ip(ip, timeout=timeout) for ip in top_ips]
@@ -127,13 +90,15 @@ async def analyze_log(
             else:
                 analysis_results["ips"].append({
                     "ip": top_ips[i],
-                    "occurrences": ip_counter[top_ips[i]],
+                    "occurrences": ip_occurrences.get(top_ips[i], 0),
                     "risk": res.get("risk", {}),
                 })
 
     # Analyser les top domaines
-    top_domains = list(domain_counter.keys())[:min(max_iocs, 10)]
-    valid_domains = [d for d in top_domains if is_valid_domain(d)]
+    top_domains_data = iocs.get("domains", {}).get("top", [])
+    valid_domains = [d["value"] for d in top_domains_data[:min(max_iocs, 10)] if is_valid_domain(d["value"])]
+    domain_occurrences = {d["value"]: d["occurrences"] for d in top_domains_data}
+
     if valid_domains:
         from modules.domain_analyzer import analyze_domain
         domain_tasks = [analyze_domain(d, timeout=timeout) for d in valid_domains]
@@ -144,13 +109,13 @@ async def analyze_log(
             else:
                 analysis_results["domains"].append({
                     "domain": valid_domains[i],
-                    "occurrences": domain_counter[valid_domains[i]],
+                    "occurrences": domain_occurrences.get(valid_domains[i], 0),
                     "risk": res.get("risk", {}),
                 })
 
     result["analysis"] = analysis_results
 
-    # ── Résumé des menaces ───────────────────────────────────────────────
+    # Resume des menaces
     threats = []
     for ip_res in analysis_results.get("ips", []):
         risk = ip_res.get("risk", {})

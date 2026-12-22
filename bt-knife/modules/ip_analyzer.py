@@ -30,7 +30,42 @@ from sources.base_source import SourceResult
 # ══════════════════════════════════════════════════════════════════════════════
 
 async def _geolocate_ip(ip: str) -> dict:
-    """Géolocalise une IP via ip-api.com (gratuit, sans clé)."""
+    """Géolocalise une IP via HTTPS (ipwho.is, puis fallback ip-api.com).
+
+    Utilise ipwho.is (HTTPS, gratuit, sans clé) en priorité pour protéger
+    les IPs investiguées contre l'interception réseau.
+    """
+    # ── Source 1 : ipwho.is (HTTPS, gratuit) ─────────────────────────────
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                f"https://ipwho.is/{ip}",
+                timeout=aiohttp.ClientTimeout(total=5),
+                ssl=True,
+            ) as resp:
+                if resp.status == 200:
+                    data = await resp.json(content_type=None)
+                    if data.get("success", False):
+                        return {
+                            "country": data.get("country", ""),
+                            "country_code": data.get("country_code", ""),
+                            "region": data.get("region", ""),
+                            "city": data.get("city", ""),
+                            "lat": data.get("latitude"),
+                            "lon": data.get("longitude"),
+                            "timezone": data.get("timezone", {}).get("id", ""),
+                            "isp": data.get("connection", {}).get("isp", ""),
+                            "org": data.get("connection", {}).get("org", ""),
+                            "as": f"AS{data.get('connection', {}).get('asn', '')}",
+                            "asname": data.get("connection", {}).get("org", ""),
+                            "is_mobile": False,
+                            "is_proxy": data.get("security", {}).get("proxy", False),
+                            "is_hosting": False,
+                        }
+    except Exception:
+        log.debug("ipwho.is échoué pour %s — fallback vers ip-api.com", ip)
+
+    # ── Source 2 (fallback) : ip-api.com (HTTP seulement en gratuit) ──────
     try:
         async with aiohttp.ClientSession() as session:
             async with session.get(

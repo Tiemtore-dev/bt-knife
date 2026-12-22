@@ -131,7 +131,7 @@ async def _follow_redirects(url: str, max_redirects: int = 10) -> list[str]:
                         current,
                         allow_redirects=False,
                         timeout=aiohttp.ClientTimeout(total=5),
-                        ssl=False,
+                        ssl=True,
                     ) as resp:
                         if resp.status in (301, 302, 303, 307, 308):
                             location = resp.headers.get("Location", "")

@@ -196,6 +196,11 @@ class BaseSource(ABC):
     _MAX_RETRIES = 3
     _BACKOFF_BASE = 1.5  # secondes
 
+    # Vérification SSL activée par défaut.
+    # Mettre à False uniquement pour les environnements corporate avec
+    # certificats auto-signés (ex: proxy d'entreprise).
+    _SSL_VERIFY: bool = True
+
     def __init__(self, api_key: str = "", api_url: str = "", timeout: int = 10):
         self._api_key = api_key
         self._api_url = api_url.rstrip("/")
@@ -282,7 +287,7 @@ class BaseSource(ABC):
             start = time.time()
             try:
                 async with aiohttp.ClientSession(timeout=self._get_session_timeout()) as session:
-                    kwargs = {"headers": headers or {}, "ssl": False}
+                    kwargs = {"headers": headers or {}, "ssl": self._SSL_VERIFY}
                     if json_data:
                         kwargs["json"] = json_data
                     if form_data:

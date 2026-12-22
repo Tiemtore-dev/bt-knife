@@ -4,7 +4,9 @@ sources/__init__.py — Registre des sources TI de bt-knife.
 Auto-découverte et instanciation des sources activées.
 """
 
-from typing import Optional
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Iterator, Optional
 
 from core.logger import log
 from sources.base_source import BaseSource, SourceResult
@@ -12,6 +14,7 @@ from sources.base_source import BaseSource, SourceResult
 # ── Drapeau mode hors-ligne ──────────────────────────────────────────────────
 # Lorsque OFFLINE_MODE est True, aucune source TI externe n'est interrogée.
 OFFLINE_MODE: bool = False
+_OFFLINE_OVERRIDE: ContextVar[Optional[bool]] = ContextVar("bt_knife_offline_override", default=None)
 
 
 def set_offline_mode(enabled: bool = True) -> None:
@@ -20,6 +23,27 @@ def set_offline_mode(enabled: bool = True) -> None:
     OFFLINE_MODE = enabled
     if enabled:
         log.info("🔒 Mode OFFLINE activé — aucun appel API externe")
+
+
+def is_offline() -> bool:
+    """Retourne l'état effectif du mode hors-ligne pour le contexte courant."""
+    override = _OFFLINE_OVERRIDE.get()
+    if override is not None:
+        return override
+    return OFFLINE_MODE
+
+
+@contextmanager
+def offline_scope(offline: Optional[bool]) -> Iterator[None]:
+    """Applique un override hors-ligne isolé au contexte asynchrone courant."""
+    if offline is None:
+        yield
+        return
+    token = _OFFLINE_OVERRIDE.set(offline)
+    try:
+        yield
+    finally:
+        _OFFLINE_OVERRIDE.reset(token)
 
 
 # ── Import de toutes les sources ─────────────────────────────────────────────
@@ -68,9 +92,9 @@ def get_all_sources(timeout: int = 10) -> list[BaseSource]:
 def get_enabled_sources(timeout: int = 10) -> list[BaseSource]:
     """Retourne uniquement les sources activées et opérationnelles.
 
-    Si OFFLINE_MODE est actif, retourne une liste vide.
+    Si OFFLINE_MODE (ou son override contextuel) est actif, retourne une liste vide.
     """
-    if OFFLINE_MODE:
+    if is_offline():
         log.debug("Mode OFFLINE : aucune source TI interrogée")
         return []
 

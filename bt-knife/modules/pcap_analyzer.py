@@ -296,6 +296,7 @@ async def analyze_pcap(
     auto_analyze: bool = True,
     max_iocs: int = 20,
     timeout: int = 10,
+    snort_engine=None,
 ) -> dict:
     """
     Analyse complète d'un fichier PCAP/CAP/PCAPNG.
@@ -416,9 +417,12 @@ async def analyze_pcap(
 
     # ── 4. Scan Snort/Suricata IDS ───────────────────────────────────────
     try:
-        from modules.snort_engine import SnortEngine
-        base_dir = Path(__file__).resolve().parent.parent
-        snort = SnortEngine(rules_dir=str(base_dir / "snort_rules"))
+        if snort_engine is not None:
+            snort = snort_engine
+        else:
+            from modules.snort_engine import SnortEngine
+            base_dir = Path(__file__).resolve().parent.parent
+            snort = SnortEngine(rules_dir=str(base_dir / "snort_rules"))
         if snort.rules:
             log.info("🛡️  Scan Snort IDS : %d règles...", len(snort.rules))
             snort_result = snort.scan_pcap(filepath)

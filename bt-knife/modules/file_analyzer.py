@@ -305,37 +305,52 @@ def _analyze_archive(filepath: str) -> dict:
 # YARA scan
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _yara_scan(filepath: str, rules_dir: str = "rules") -> dict:
+def compile_yara_rules(rules_dir: str = "rules") -> tuple[list, int]:
+    """
+    Compile récursivement toutes les règles .yar/.yara d'un répertoire.
+    Retourne (compiled_rules, skipped_count).
+    """
+    rules_path = Path(rules_dir)
+    if not rules_path.exists():
+        return [], 0
+
+    all_rule_files = list(rules_path.rglob("*.yar")) + list(rules_path.rglob("*.yara"))
+    if not all_rule_files:
+        return [], 0
+
+    import yara
+
+    compiled_rules = []
+    skipped = 0
+    for rule_file in all_rule_files:
+        try:
+            compiled = yara.compile(filepath=str(rule_file))
+            compiled_rules.append(compiled)
+        except (yara.SyntaxError, yara.Error):
+            skipped += 1
+    return compiled_rules, skipped
+
+
+def _yara_scan(
+    filepath: str,
+    rules_dir: str = "rules",
+    precompiled_yara: Optional[tuple[list, int]] = None,
+) -> dict:
     """
     Scan YARA — charge récursivement toutes les règles .yar/.yara des sous-dossiers.
     Compilation robuste : chaque fichier est compilé individuellement,
     les fichiers invalides sont ignorés (pas de crash global).
     """
     result = {"scanned": False, "matches": [], "rules_loaded": 0, "rules_skipped": 0}
-    rules_path = Path(rules_dir)
-
-    if not rules_path.exists():
-        return result
-
-    # Collecter tous les .yar/.yara récursivement
-    all_rule_files = list(rules_path.rglob("*.yar")) + list(rules_path.rglob("*.yara"))
-    if not all_rule_files:
-        return result
 
     try:
-        import yara
+        if precompiled_yara is not None:
+            compiled_rules, skipped = precompiled_yara
+        else:
+            compiled_rules, skipped = compile_yara_rules(rules_dir)
 
-        # Compilation individuelle avec fallback — skip les règles invalides
-        compiled_rules = []
-        skipped = 0
-        for rule_file in all_rule_files:
-            try:
-                compiled = yara.compile(filepath=str(rule_file))
-                compiled_rules.append(compiled)
-            except yara.SyntaxError:
-                skipped += 1
-            except yara.Error:
-                skipped += 1
+        if not compiled_rules and skipped == 0:
+            return result
 
         result["rules_loaded"] = len(compiled_rules)
         result["rules_skipped"] = skipped
@@ -404,6 +419,7 @@ async def analyze_file(
     filepath: str,
     no_upload: bool = False,
     timeout: int = 10,
+    precompiled_yara: Optional[tuple[list, int]] = None,
 ) -> dict:
     """
     Analyse complète d'un fichier.
@@ -491,7 +507,7 @@ async def analyze_file(
 
     # ── 6. YARA scan ─────────────────────────────────────────────────────
     base_dir = Path(__file__).resolve().parent.parent
-    result["yara"] = _yara_scan(filepath, str(base_dir / "rules"))
+    result["yara"] = _yara_scan(filepath, str(base_dir / "rules"), precompiled_yara=precompiled_yara)
 
     # ── 7. Hash lookup via sources TI ────────────────────────────────────
     sha256 = hashes.get("sha256", "")

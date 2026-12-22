@@ -1,0 +1,426 @@
+{
+  "real_logs": {
+    "OpenSSH_2k": {
+      "events": 2000,
+      "rejected": 0,
+      "formats": {
+        "syslog_template": 866,
+        "syslog": 1134
+      },
+      "users": 64,
+      "hosts": 1,
+      "failures": 1131
+    },
+    "Linux_2k": {
+      "events": 2000,
+      "rejected": 0,
+      "formats": {
+        "syslog": 736,
+        "syslog_template": 1264
+      },
+      "users": 4,
+      "hosts": 1,
+      "failures": 490
+    },
+    "Apache_2k": {
+      "events": 2000,
+      "rejected": 0,
+      "formats": {
+        "apache_error": 2000
+      },
+      "users": 0,
+      "hosts": 1,
+      "failures": 595
+    },
+    "OTRF_psremoting": {
+      "events": 4284,
+      "rejected": 0,
+      "formats": {
+        "windows_json": 4284
+      },
+      "users": 9,
+      "hosts": 3,
+      "failures": 0
+    },
+    "OTRF_sharpwmi": {
+      "events": 2343,
+      "rejected": 0,
+      "formats": {
+        "windows_json": 2343
+      },
+      "users": 8,
+      "hosts": 3,
+      "failures": 0
+    }
+  },
+  "sea": {
+    "dataset": "SEA / Schonlau (réel, 50 users, 5000 blocs test, 231 intrusions)",
+    "duration_s": 15.22,
+    "metrics": {
+      "unigramme figé (z-score)": {
+        "tpr_at_1pct_fpr": 0.3247,
+        "tpr_at_5pct_fpr": 0.5887,
+        "roc_auc": 0.8983
+      },
+      "unigramme + quarantaine": {
+        "tpr_at_1pct_fpr": 0.3636,
+        "tpr_at_5pct_fpr": 0.684,
+        "roc_auc": 0.9056
+      },
+      "bigrammes Markov + quarantaine": {
+        "tpr_at_1pct_fpr": 0.2597,
+        "tpr_at_5pct_fpr": 0.6407,
+        "roc_auc": 0.912
+      },
+      "Naive Bayes soi/non-soi": {
+        "tpr_at_1pct_fpr": 0.3636,
+        "tpr_at_5pct_fpr": 0.7056,
+        "roc_auc": 0.9409
+      },
+      "IsolationForest par user": {
+        "tpr_at_1pct_fpr": 0.0476,
+        "tpr_at_5pct_fpr": 0.1255,
+        "roc_auc": 0.6219
+      },
+      "hybride (Q-Uni + NB + IF)": {
+        "tpr_at_1pct_fpr": 0.4632,
+        "tpr_at_5pct_fpr": 0.7489,
+        "roc_auc": 0.9438
+      },
+      "hasard": {
+        "tpr_at_1pct_fpr": 0.0043,
+        "tpr_at_5pct_fpr": 0.0519,
+        "roc_auc": 0.5175
+      }
+    }
+  },
+  "adfa": {
+    "dataset": "ADFA-LD (réel, 53 train, 1500 norm eval, 746 abn)",
+    "duration_s": 1.45,
+    "metrics": {
+      "syscall jamais vu (baseline)": {
+        "tpr_at_1pct_fpr": 0.0416,
+        "tpr_at_5pct_fpr": 0.1796,
+        "roc_auc": 0.5908
+      },
+      "unigramme surprise": {
+        "tpr_at_1pct_fpr": 0.0402,
+        "tpr_at_5pct_fpr": 0.0992,
+        "roc_auc": 0.573
+      },
+      "bigrammes Markov": {
+        "tpr_at_1pct_fpr": 0.0496,
+        "tpr_at_5pct_fpr": 0.2386,
+        "roc_auc": 0.6558
+      },
+      "Mahalanobis (LedoitWolf)": {
+        "tpr_at_1pct_fpr": 0.0107,
+        "tpr_at_5pct_fpr": 0.059,
+        "roc_auc": 0.6399
+      },
+      "IsolationForest": {
+        "tpr_at_1pct_fpr": 0.0,
+        "tpr_at_5pct_fpr": 0.0027,
+        "roc_auc": 0.5549
+      },
+      "hybride (Markov + IF + Maha)": {
+        "tpr_at_1pct_fpr": 0.004,
+        "tpr_at_5pct_fpr": 0.0912,
+        "roc_auc": 0.6412
+      },
+      "hasard": {
+        "tpr_at_1pct_fpr": 0.0174,
+        "tpr_at_5pct_fpr": 0.0536,
+        "roc_auc": 0.5029
+      }
+    },
+    "by_family_tpr_at_5pct_fpr": {
+      "Adduser": {
+        "bigrammes Markov": 0.308,
+        "IsolationForest": 0.011,
+        "Mahalanobis (LedoitWolf)": 0.033
+      },
+      "Hydra_FTP": {
+        "bigrammes Markov": 0.333,
+        "IsolationForest": 0.006,
+        "Mahalanobis (LedoitWolf)": 0.062
+      },
+      "Hydra_SSH": {
+        "bigrammes Markov": 0.193,
+        "IsolationForest": 0.0,
+        "Mahalanobis (LedoitWolf)": 0.085
+      },
+      "Java_Meterpreter": {
+        "bigrammes Markov": 0.218,
+        "IsolationForest": 0.0,
+        "Mahalanobis (LedoitWolf)": 0.105
+      },
+      "Meterpreter": {
+        "bigrammes Markov": 0.133,
+        "IsolationForest": 0.0,
+        "Mahalanobis (LedoitWolf)": 0.0
+      },
+      "Web_Shell": {
+        "bigrammes Markov": 0.212,
+        "IsolationForest": 0.0,
+        "Mahalanobis (LedoitWolf)": 0.025
+      }
+    }
+  },
+  "enterprise_v2": {
+    "dataset": "monde_v2 (simulé, 3 graines, 150 users, 60 hosts, 2 fausses alertes/jour)",
+    "duration_s": 286.71,
+    "metrics": {
+      "règle : lien jamais vu": {
+        "compte volé": 1.0,
+        "attaque discrète": 0.125,
+        "rafale d'échecs": 0.0,
+        "dérive lente": 0.0,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.0,
+        "MOYENNE": 0.161,
+        "ROC_AUC": 0.784,
+        "chgt_role_alerte": 0.3
+      },
+      "IsolationForest GLOBAL (contre-témoin)": {
+        "compte volé": 1.0,
+        "attaque discrète": 0.0,
+        "rafale d'échecs": 1.0,
+        "dérive lente": 0.042,
+        "sessions longues": 0.208,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.0,
+        "MOYENNE": 0.321,
+        "ROC_AUC": 0.712,
+        "chgt_role_alerte": 0.011
+      },
+      "moteur.py (v0 baseline)": {
+        "compte volé": 0.833,
+        "attaque discrète": 0.375,
+        "rafale d'échecs": 0.167,
+        "dérive lente": 0.0,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.0,
+        "MOYENNE": 0.196,
+        "ROC_AUC": 0.885,
+        "chgt_role_alerte": 0.156
+      },
+      "baseline_engine (v1 + paires)": {
+        "compte volé": 0.958,
+        "attaque discrète": 0.208,
+        "rafale d'échecs": 0.25,
+        "dérive lente": 0.375,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.208,
+        "MOYENNE": 0.286,
+        "ROC_AUC": 0.947,
+        "chgt_role_alerte": 0.378
+      },
+      "ML per-entity : mahalanobis": {
+        "compte volé": 0.875,
+        "attaque discrète": 0.5,
+        "rafale d'échecs": 0.417,
+        "dérive lente": 0.292,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.208,
+        "MOYENNE": 0.327,
+        "ROC_AUC": 0.951,
+        "chgt_role_alerte": 0.511
+      },
+      "ML per-entity : iforest": {
+        "compte volé": 0.958,
+        "attaque discrète": 0.417,
+        "rafale d'échecs": 0.875,
+        "dérive lente": 0.042,
+        "sessions longues": 0.083,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.0,
+        "MOYENNE": 0.339,
+        "ROC_AUC": 0.847,
+        "chgt_role_alerte": 0.222
+      },
+      "ML per-entity : lof": {
+        "compte volé": 0.833,
+        "attaque discrète": 0.542,
+        "rafale d'échecs": 0.583,
+        "dérive lente": 0.125,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.417,
+        "MOYENNE": 0.357,
+        "ROC_AUC": 0.95,
+        "chgt_role_alerte": 0.489
+      },
+      "ML per-entity : ocsvm": {
+        "compte volé": 0.833,
+        "attaque discrète": 0.625,
+        "rafale d'échecs": 0.208,
+        "dérive lente": 0.125,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.042,
+        "corrélation user×process": 0.208,
+        "MOYENNE": 0.292,
+        "ROC_AUC": 0.931,
+        "chgt_role_alerte": 0.222
+      },
+      "ML per-entity : hybrid": {
+        "compte volé": 0.833,
+        "attaque discrète": 0.417,
+        "rafale d'échecs": 0.125,
+        "dérive lente": 0.125,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.042,
+        "MOYENNE": 0.22,
+        "ROC_AUC": 0.949,
+        "chgt_role_alerte": 0.589
+      },
+      "hasard": {
+        "compte volé": 0.167,
+        "attaque discrète": 0.083,
+        "rafale d'échecs": 0.042,
+        "dérive lente": 0.083,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.042,
+        "corrélation user×process": 0.042,
+        "MOYENNE": 0.066,
+        "ROC_AUC": 0.481,
+        "chgt_role_alerte": 0.0
+      }
+    },
+    "audit_compromised_caught": 1.0,
+    "audit_users_fp": 0.0
+  },
+  "enterprise_v2_prev": {
+    "dataset": "monde_v2 (simulé, 3 graines, 150 users, 60 hosts, 2 fausses alertes/jour)",
+    "duration_s": 298.92,
+    "metrics": {
+      "règle : lien jamais vu": {
+        "compte volé": 1.0,
+        "attaque discrète": 0.125,
+        "rafale d'échecs": 0.0,
+        "dérive lente": 0.0,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.0,
+        "MOYENNE": 0.161,
+        "ROC_AUC": 0.784,
+        "chgt_role_alerte": 0.3
+      },
+      "IsolationForest GLOBAL (contre-témoin)": {
+        "compte volé": 1.0,
+        "attaque discrète": 0.0,
+        "rafale d'échecs": 1.0,
+        "dérive lente": 0.042,
+        "sessions longues": 0.208,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.0,
+        "MOYENNE": 0.321,
+        "ROC_AUC": 0.712,
+        "chgt_role_alerte": 0.011
+      },
+      "moteur.py (v0 baseline)": {
+        "compte volé": 0.833,
+        "attaque discrète": 0.375,
+        "rafale d'échecs": 0.167,
+        "dérive lente": 0.0,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.0,
+        "MOYENNE": 0.196,
+        "ROC_AUC": 0.885,
+        "chgt_role_alerte": 0.156
+      },
+      "baseline_engine (v1 + paires)": {
+        "compte volé": 0.792,
+        "attaque discrète": 0.417,
+        "rafale d'échecs": 0.208,
+        "dérive lente": 0.208,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.125,
+        "MOYENNE": 0.25,
+        "ROC_AUC": 0.943,
+        "chgt_role_alerte": 0.156
+      },
+      "ML per-entity : mahalanobis": {
+        "compte volé": 1.0,
+        "attaque discrète": 0.542,
+        "rafale d'échecs": 0.542,
+        "dérive lente": 0.417,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.292,
+        "MOYENNE": 0.399,
+        "ROC_AUC": 0.95,
+        "chgt_role_alerte": 0.389
+      },
+      "ML per-entity : iforest": {
+        "compte volé": 0.875,
+        "attaque discrète": 0.292,
+        "rafale d'échecs": 0.958,
+        "dérive lente": 0.042,
+        "sessions longues": 0.042,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.0,
+        "MOYENNE": 0.316,
+        "ROC_AUC": 0.841,
+        "chgt_role_alerte": 0.211
+      },
+      "ML per-entity : lof": {
+        "compte volé": 1.0,
+        "attaque discrète": 0.458,
+        "rafale d'échecs": 0.583,
+        "dérive lente": 0.042,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.375,
+        "MOYENNE": 0.351,
+        "ROC_AUC": 0.949,
+        "chgt_role_alerte": 0.333
+      },
+      "ML per-entity : ocsvm": {
+        "compte volé": 0.958,
+        "attaque discrète": 0.583,
+        "rafale d'échecs": 0.125,
+        "dérive lente": 0.083,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.042,
+        "corrélation user×process": 0.083,
+        "MOYENNE": 0.268,
+        "ROC_AUC": 0.926,
+        "chgt_role_alerte": 0.111
+      },
+      "ML per-entity : hybrid": {
+        "compte volé": 0.958,
+        "attaque discrète": 0.625,
+        "rafale d'échecs": 0.25,
+        "dérive lente": 0.208,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.0,
+        "corrélation user×process": 0.083,
+        "MOYENNE": 0.303,
+        "ROC_AUC": 0.947,
+        "chgt_role_alerte": 0.4
+      },
+      "hasard": {
+        "compte volé": 0.167,
+        "attaque discrète": 0.083,
+        "rafale d'échecs": 0.042,
+        "dérive lente": 0.083,
+        "sessions longues": 0.0,
+        "corrélation heure×machine": 0.042,
+        "corrélation user×process": 0.042,
+        "MOYENNE": 0.066,
+        "ROC_AUC": 0.481,
+        "chgt_role_alerte": 0.0
+      }
+    },
+    "audit_compromised_caught": 1.0,
+    "audit_users_fp": 0.0
+  }
+}

@@ -209,7 +209,7 @@ async def _enumerate_subdomains(domain: str) -> list[str]:
             async with session.get(
                 f"https://crt.sh/?q=%.{domain}&output=json",
                 timeout=aiohttp.ClientTimeout(total=10),
-                ssl=False,
+                ssl=True,
             ) as resp:
                 if resp.status == 200:
                     data = await resp.json(content_type=None)

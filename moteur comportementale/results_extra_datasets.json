@@ -1,0 +1,222 @@
+{
+  "Hadoop": {
+    "n_train": 17,
+    "n_test_norm": 150,
+    "n_test_abn": 811,
+    "metrics": {
+      "hasard (témoin)": {
+        "roc_auc": 0.5156,
+        "pr_auc": 0.861,
+        "tpr@1%fpr": 0.0308,
+        "tpr@5%fpr": 0.0715
+      },
+      "jamais vu (OOV)": {
+        "roc_auc": 0.5149,
+        "pr_auc": 0.8513,
+        "tpr@1%fpr": 0.0247,
+        "tpr@5%fpr": 0.0543
+      },
+      "unigramme surprise": {
+        "roc_auc": 0.5495,
+        "pr_auc": 0.8601,
+        "tpr@1%fpr": 0.0222,
+        "tpr@5%fpr": 0.0469
+      },
+      "bigrammes Markov": {
+        "roc_auc": 0.5525,
+        "pr_auc": 0.8599,
+        "tpr@1%fpr": 0.0197,
+        "tpr@5%fpr": 0.0469
+      },
+      "Mahalanobis (LedoitWolf)": {
+        "roc_auc": 0.5843,
+        "pr_auc": 0.8683,
+        "tpr@1%fpr": 0.0382,
+        "tpr@5%fpr": 0.0617
+      },
+      "LOF (novelty=True)": {
+        "roc_auc": 0.5534,
+        "pr_auc": 0.8527,
+        "tpr@1%fpr": 0.0136,
+        "tpr@5%fpr": 0.0444
+      },
+      "IsolationForest": {
+        "roc_auc": 0.5805,
+        "pr_auc": 0.8583,
+        "tpr@1%fpr": 0.0049,
+        "tpr@5%fpr": 0.0271
+      },
+      "HYBRIDE log1p (Markov+Maha+LOF)": {
+        "roc_auc": 0.5701,
+        "pr_auc": 0.8622,
+        "tpr@1%fpr": 0.0333,
+        "tpr@5%fpr": 0.0629
+      }
+    }
+  },
+  "OpenStack": {
+    "n_train": 50,
+    "n_test_norm": 3000,
+    "n_test_abn": 651,
+    "metrics": {
+      "hasard (témoin)": {
+        "roc_auc": 0.4955,
+        "pr_auc": 0.1804,
+        "tpr@1%fpr": 0.0092,
+        "tpr@5%fpr": 0.0584
+      },
+      "jamais vu (OOV)": {
+        "roc_auc": 0.9956,
+        "pr_auc": 0.9925,
+        "tpr@1%fpr": 0.9831,
+        "tpr@5%fpr": 0.9877
+      },
+      "unigramme surprise": {
+        "roc_auc": 0.9945,
+        "pr_auc": 0.9932,
+        "tpr@1%fpr": 0.9862,
+        "tpr@5%fpr": 0.9862
+      },
+      "bigrammes Markov": {
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "tpr@1%fpr": 1.0,
+        "tpr@5%fpr": 1.0
+      },
+      "Mahalanobis (LedoitWolf)": {
+        "roc_auc": 0.9903,
+        "pr_auc": 0.953,
+        "tpr@1%fpr": 0.5929,
+        "tpr@5%fpr": 0.9693
+      },
+      "LOF (novelty=True)": {
+        "roc_auc": 0.4256,
+        "pr_auc": 0.2314,
+        "tpr@1%fpr": 0.0968,
+        "tpr@5%fpr": 0.1045
+      },
+      "IsolationForest": {
+        "roc_auc": 0.6326,
+        "pr_auc": 0.206,
+        "tpr@1%fpr": 0.0,
+        "tpr@5%fpr": 0.0046
+      },
+      "HYBRIDE log1p (Markov+Maha+LOF)": {
+        "roc_auc": 0.9995,
+        "pr_auc": 0.9973,
+        "tpr@1%fpr": 1.0,
+        "tpr@5%fpr": 1.0
+      }
+    }
+  },
+  "BGL": {
+    "n_train": 379,
+    "n_test_norm": 3000,
+    "n_test_abn": 3000,
+    "metrics": {
+      "hasard (témoin)": {
+        "roc_auc": 0.5115,
+        "pr_auc": 0.5109,
+        "tpr@1%fpr": 0.007,
+        "tpr@5%fpr": 0.066
+      },
+      "jamais vu (OOV)": {
+        "roc_auc": 0.9931,
+        "pr_auc": 0.9829,
+        "tpr@1%fpr": 0.948,
+        "tpr@5%fpr": 0.9997
+      },
+      "unigramme surprise": {
+        "roc_auc": 0.7193,
+        "pr_auc": 0.7002,
+        "tpr@1%fpr": 0.0447,
+        "tpr@5%fpr": 0.0897
+      },
+      "bigrammes Markov": {
+        "roc_auc": 0.7691,
+        "pr_auc": 0.7257,
+        "tpr@1%fpr": 0.0393,
+        "tpr@5%fpr": 0.164
+      },
+      "Mahalanobis (LedoitWolf)": {
+        "roc_auc": 0.9314,
+        "pr_auc": 0.8949,
+        "tpr@1%fpr": 0.0287,
+        "tpr@5%fpr": 0.73
+      },
+      "LOF (novelty=True)": {
+        "roc_auc": 0.6908,
+        "pr_auc": 0.6318,
+        "tpr@1%fpr": 0.0013,
+        "tpr@5%fpr": 0.098
+      },
+      "IsolationForest": {
+        "roc_auc": 0.76,
+        "pr_auc": 0.7419,
+        "tpr@1%fpr": 0.0153,
+        "tpr@5%fpr": 0.2963
+      },
+      "HYBRIDE log1p (Markov+Maha+LOF)": {
+        "roc_auc": 0.9131,
+        "pr_auc": 0.8198,
+        "tpr@1%fpr": 0.0043,
+        "tpr@5%fpr": 0.1987
+      }
+    }
+  },
+  "AWSCTD": {
+    "n_train": 913,
+    "n_test_norm": 3000,
+    "n_test_abn": 3000,
+    "metrics": {
+      "hasard (témoin)": {
+        "roc_auc": 0.4907,
+        "pr_auc": 0.4895,
+        "tpr@1%fpr": 0.0097,
+        "tpr@5%fpr": 0.0427
+      },
+      "jamais vu (OOV)": {
+        "roc_auc": 0.487,
+        "pr_auc": 0.4811,
+        "tpr@1%fpr": 0.0003,
+        "tpr@5%fpr": 0.0253
+      },
+      "unigramme surprise": {
+        "roc_auc": 0.4681,
+        "pr_auc": 0.4717,
+        "tpr@1%fpr": 0.0023,
+        "tpr@5%fpr": 0.0137
+      },
+      "bigrammes Markov": {
+        "roc_auc": 0.8919,
+        "pr_auc": 0.8758,
+        "tpr@1%fpr": 0.1573,
+        "tpr@5%fpr": 0.5843
+      },
+      "Mahalanobis (LedoitWolf)": {
+        "roc_auc": 0.9959,
+        "pr_auc": 0.9967,
+        "tpr@1%fpr": 0.9817,
+        "tpr@5%fpr": 0.9837
+      },
+      "LOF (novelty=True)": {
+        "roc_auc": 0.8247,
+        "pr_auc": 0.6735,
+        "tpr@1%fpr": 0.0,
+        "tpr@5%fpr": 0.0003
+      },
+      "IsolationForest": {
+        "roc_auc": 0.6001,
+        "pr_auc": 0.5411,
+        "tpr@1%fpr": 0.0,
+        "tpr@5%fpr": 0.0273
+      },
+      "HYBRIDE log1p (Markov+Maha+LOF)": {
+        "roc_auc": 0.9848,
+        "pr_auc": 0.9665,
+        "tpr@1%fpr": 0.8,
+        "tpr@5%fpr": 0.8807
+      }
+    }
+  }
+}

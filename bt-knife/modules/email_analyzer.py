@@ -114,7 +114,7 @@ async def _check_hibp(email: str) -> dict:
         }
         url = f"https://haveibeenpwned.com/api/v3/breachedaccount/{email}"
         async with aiohttp.ClientSession() as session:
-            async with session.get(url, headers=headers, ssl=False) as resp:
+            async with session.get(url, headers=headers, ssl=True) as resp:
                 if resp.status == 200:
                     breaches = await resp.json(content_type=None)
                     return {
@@ -198,11 +198,15 @@ async def analyze_email(
     if offline:
         # Mode offline : uniquement les vérifications locales
         is_disposable = await _check_disposable(domain)
-        result["mx"] = {"valid": None, "offline": True}
+        mx_result = {"valid": None, "offline": True}
+        security = {"spf": None, "dkim": None, "dmarc": None, "offline": True}
+        hibp = {"breached": None, "offline": True}
+        whois_age = {"offline": True}
+        result["mx"] = mx_result
         result["disposable"] = is_disposable
-        result["email_security"] = {"spf": None, "dkim": None, "dmarc": None, "offline": True}
-        result["hibp"] = {"breached": None, "offline": True}
-        result["domain_age"] = {"offline": True}
+        result["email_security"] = security
+        result["hibp"] = hibp
+        result["domain_age"] = whois_age
     else:
         # Analyses en parallèle (nécessite réseau)
         mx_task = _check_mx(domain)
@@ -234,30 +238,31 @@ async def analyze_email(
         result["hibp"] = hibp
         result["domain_age"] = whois_age
 
-    # Analyse TI du domaine
+    # Analyse TI du domaine (ignorée en mode offline)
     sources_results = []
-    try:
-        from sources import get_enabled_sources
-        sources = get_enabled_sources(timeout=timeout)
-        check_tasks = []
-        for source in sources:
-            check_tasks.append(source.check_domain(domain))
+    if not offline:
+        try:
+            from sources import get_enabled_sources
+            sources = get_enabled_sources(timeout=timeout)
+            check_tasks = []
+            for source in sources:
+                check_tasks.append(source.check_domain(domain))
 
-        source_results = await asyncio.gather(*check_tasks, return_exceptions=True)
-        for sr in source_results:
-            if isinstance(sr, Exception):
-                continue
-            if sr.verdict != "NOT_SUPPORTED":
-                sources_results.append({
-                    "name": sr.source_name,
-                    "verdict": sr.verdict,
-                    "detections": sr.detections,
-                    "score": sr.score,
-                    "error": sr.error,
-                    "response_time_ms": sr.response_time_ms,
-                })
-    except Exception as e:
-        log.warning("Erreur sources TI pour %s : %s", domain, e)
+            source_results = await asyncio.gather(*check_tasks, return_exceptions=True)
+            for sr in source_results:
+                if isinstance(sr, Exception):
+                    continue
+                if sr.verdict != "NOT_SUPPORTED":
+                    sources_results.append({
+                        "name": sr.source_name,
+                        "verdict": sr.verdict,
+                        "detections": sr.detections,
+                        "score": sr.score,
+                        "error": sr.error,
+                        "response_time_ms": sr.response_time_ms,
+                    })
+        except Exception as e:
+            log.warning("Erreur sources TI pour %s : %s", domain, e)
 
     result["sources"] = sources_results
 
@@ -265,7 +270,7 @@ async def analyze_email(
     threats = []
     score = 0.0
 
-    if not mx_result.get("valid"):
+    if not mx_result.get("offline") and not mx_result.get("valid"):
         threats.append("Pas d'enregistrement MX — domaine ne peut recevoir d'email")
         score += 0.3
 
@@ -273,9 +278,9 @@ async def analyze_email(
         threats.append("Domaine email jetable (disposable)")
         score += 0.4
 
-    spf = security.get("spf", {})
-    dmarc = security.get("dmarc", {})
-    dkim = security.get("dkim", {})
+    spf = (security.get("spf") or {}) if isinstance(security, dict) else {}
+    dmarc = (security.get("dmarc") or {}) if isinstance(security, dict) else {}
+    dkim = (security.get("dkim") or {}) if isinstance(security, dict) else {}
 
     if spf and not spf.get("present"):
         threats.append("SPF absent")

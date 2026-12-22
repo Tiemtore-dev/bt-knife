@@ -881,18 +881,30 @@ def render_json(result: dict) -> str:
 # ══════════════════════════════════════════════════════════════════════════════
 
 def render_html(result: dict) -> str:
-    """Génère un rapport HTML standalone avec Chart.js."""
+    """Génère un rapport HTML standalone avec Chart.js (échappé contre XSS)."""
+    import html as _html
+
     target = result.get("target", {})
     risk = result.get("risk", {})
     sources = result.get("sources", [])
     meta = result.get("meta", {})
 
-    risk_level = risk.get("level", "UNKNOWN")
-    risk_score = risk.get("score", 0.0)
-    target_value = target.get("value", "")
-    target_type = target.get("type", "")
+    risk_level = str(risk.get("level", "UNKNOWN"))
+    risk_score = float(risk.get("score", 0.0) or 0.0)
+    target_value = str(target.get("value", ""))
+    target_type = str(target.get("type", ""))
 
-    # Données pour Chart.js
+    safe_target_value = _html.escape(target_value, quote=True)
+    safe_target_type = _html.escape(target_type.upper(), quote=True)
+    safe_risk_level = _html.escape(risk_level, quote=True)
+    safe_scan_date = _html.escape(str(meta.get("scan_date", ""))[:19], quote=True)
+    safe_duration = int(meta.get("scan_duration_ms", 0) or 0)
+    safe_raw_json = _html.escape(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+
+    # Données pour Chart.js (échappement '</' pour contexte <script>)
+    def _safe_js_json(obj) -> str:
+        return json.dumps(obj, ensure_ascii=False, default=str).replace("</", "<\\/")
+
     source_names = [s.get("name", "") for s in sources]
     source_scores = [s.get("score", 0) or 0 for s in sources]
 
@@ -912,12 +924,23 @@ def render_html(result: dict) -> str:
     risk_color = {"MALICIOUS": "#ef4444", "HIGH_RISK": "#f97316",
                   "SUSPICIOUS": "#f59e0b", "CLEAN": "#22c55e"}.get(risk_level, "#6b7280")
 
+    rows_html = []
+    for s in sources:
+        s_name = _html.escape(str(s.get("name", "")))
+        s_verdict = str(s.get("verdict", ""))
+        s_verdict_cls = _html.escape(s_verdict.lower(), quote=True)
+        s_verdict_txt = _html.escape(s_verdict)
+        s_det = _html.escape(str(s.get("detections", "") or s.get("error", "")))
+        rows_html.append(
+            f'<tr><td>{s_name}</td><td class="verdict-{s_verdict_cls}">{s_verdict_txt}</td><td>{s_det}</td></tr>'
+        )
+
     html = f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>bt-knife Report — {target_value}</title>
+<title>bt-knife Report — {safe_target_value}</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
   * {{ margin: 0; padding: 0; box-sizing: border-box; }}
@@ -947,14 +970,14 @@ def render_html(result: dict) -> str:
 <body>
 <div class="container">
   <div class="header">
-    <h1>🛡️ bt-knife — {target_type.upper()} Analysis Report</h1>
+    <h1>🛡️ bt-knife — {safe_target_type} Analysis Report</h1>
     <div class="meta">
-      <span>📌 <strong>{target_value}</strong></span>
-      <span>📅 {meta.get('scan_date', '')[:19]}</span>
-      <span>⏱️ {meta.get('scan_duration_ms', 0)}ms</span>
+      <span>📌 <strong>{safe_target_value}</strong></span>
+      <span>📅 {safe_scan_date}</span>
+      <span>⏱️ {safe_duration}ms</span>
     </div>
     <div style="margin-top: 1rem;">
-      <span class="risk-badge">{VERDICT_ICONS.get(risk_level, '')} {risk_level} — Score: {risk_score:.2f}</span>
+      <span class="risk-badge">{VERDICT_ICONS.get(risk_level, '')} {safe_risk_level} — Score: {risk_score:.2f}</span>
     </div>
   </div>
 
@@ -963,11 +986,7 @@ def render_html(result: dict) -> str:
       <h2>📊 Sources TI</h2>
       <table>
         <tr><th>Source</th><th>Verdict</th><th>Détections</th></tr>
-        {''.join(f'''<tr>
-          <td>{s.get("name", "")}</td>
-          <td class="verdict-{s.get("verdict", "unknown").lower()}">{s.get("verdict", "")}</td>
-          <td>{s.get("detections", "") or s.get("error", "")}</td>
-        </tr>''' for s in sources)}
+        {''.join(rows_html)}
       </table>
     </div>
 
@@ -983,7 +1002,7 @@ def render_html(result: dict) -> str:
     <h2>📋 Données Brutes (JSON)</h2>
     <details>
       <summary style="cursor: pointer; color: #38bdf8;">Cliquer pour afficher</summary>
-      <pre style="margin-top: 1rem; padding: 1rem; background: #0f172a; border-radius: 0.5rem; overflow-x: auto; font-size: 0.85rem;">{json.dumps(result, indent=2, ensure_ascii=False, default=str)}</pre>
+      <pre style="margin-top: 1rem; padding: 1rem; background: #0f172a; border-radius: 0.5rem; overflow-x: auto; font-size: 0.85rem;">{safe_raw_json}</pre>
     </details>
   </div>
 </div>
@@ -992,11 +1011,11 @@ def render_html(result: dict) -> str:
 new Chart(document.getElementById('sourcesChart'), {{
   type: 'bar',
   data: {{
-    labels: {json.dumps(source_names)},
+    labels: {_safe_js_json(source_names)},
     datasets: [{{
       label: 'Score',
-      data: {json.dumps(source_scores)},
-      backgroundColor: {json.dumps(source_colors)},
+      data: {_safe_js_json(source_scores)},
+      backgroundColor: {_safe_js_json(source_colors)},
       borderRadius: 6,
     }}]
   }},

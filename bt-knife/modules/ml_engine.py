@@ -5,6 +5,7 @@ Interface entre bt-knife et le modèle ML de l'utilisateur.
 Encapsule le chargement, l'extraction de features et la prédiction.
 """
 
+import hashlib
 import os
 from pathlib import Path
 from typing import Optional
@@ -16,6 +17,56 @@ from ml.features import collect_all_features
 
 
 MODEL_RELEASE_URL = "https://github.com/Tiemtore-dev/bt-knife/releases/download/v1.0.0/best_model_pipeline.pkl"
+
+# Hash SHA256 attendu du modèle officiel v1.0.0.
+# À mettre à jour à chaque nouvelle release du modèle.
+MODEL_SHA256 = os.environ.get("BT_KNIFE_MODEL_SHA256", "")
+
+
+def _compute_file_sha256(filepath: str) -> str:
+    """Calcule le SHA256 d'un fichier par blocs (économe en mémoire)."""
+    sha256 = hashlib.sha256()
+    with open(filepath, "rb") as f:
+        while chunk := f.read(8192):
+            sha256.update(chunk)
+    return sha256.hexdigest()
+
+
+def _verify_model_integrity(model_path: str, expected_hash: str = "") -> bool:
+    """Vérifie l'intégrité du modèle ML via son hash SHA256.
+
+    Si aucun hash attendu n'est fourni, émet un warning mais accepte le modèle
+    (mode permissif pour les modèles custom).
+
+    Returns:
+        True si le modèle est vérifié ou si aucun hash n'est configuré.
+        False si le hash ne correspond pas.
+    """
+    actual_hash = _compute_file_sha256(model_path)
+    effective_hash = expected_hash or MODEL_SHA256
+
+    if not effective_hash:
+        log.warning(
+            "⚠️ Aucun hash SHA256 configuré pour le modèle ML — "
+            "intégrité non vérifiable. Définir BT_KNIFE_MODEL_SHA256 "
+            "ou passer expected_hash pour sécuriser. Hash actuel : %s",
+            actual_hash,
+        )
+        return True  # Mode permissif
+
+    if actual_hash != effective_hash:
+        log.error(
+            "🚨 INTÉGRITÉ COMPROMISE — Le hash SHA256 du modèle ML ne correspond pas !\n"
+            "   Attendu : %s\n"
+            "   Obtenu  : %s\n"
+            "   Le fichier sera supprimé. Vérifiez la source du modèle.",
+            effective_hash,
+            actual_hash,
+        )
+        return False
+
+    log.info("✅ Intégrité du modèle ML vérifiée (SHA256 OK)")
+    return True
 
 
 def _download_model_if_missing(model_path: str) -> bool:
@@ -30,6 +81,13 @@ def _download_model_if_missing(model_path: str) -> bool:
         import urllib.request
         urllib.request.urlretrieve(MODEL_RELEASE_URL, str(path))
         log.info("✅ Modèle ML téléchargé avec succès (%s)", path.name)
+
+        # Vérifier l'intégrité après téléchargement
+        if not _verify_model_integrity(str(path)):
+            path.unlink(missing_ok=True)
+            log.error("🚨 Modèle ML supprimé — intégrité compromise")
+            return False
+
         return True
     except Exception as e:
         log.warning("⚠️ Impossible de télécharger le modèle ML depuis GitHub : %s", e)

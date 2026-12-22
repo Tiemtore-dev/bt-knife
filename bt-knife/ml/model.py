@@ -19,7 +19,9 @@ import pandas as pd
 
 from core.logger import log
 
-warnings.filterwarnings("ignore")
+# Filtrer uniquement les warnings sklearn de compatibilité (pas tous les warnings)
+warnings.filterwarnings("ignore", category=FutureWarning, module="sklearn")
+warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
 
 
 @dataclass
@@ -86,6 +88,10 @@ class ModelLoader:
             pass
 
         try:
+            # ⚠️ SÉCURITÉ : joblib.load() utilise pickle en interne.
+            # Le fichier doit être vérifié (SHA256) AVANT ce point.
+            # Voir modules/ml_engine.py → _verify_model_integrity().
+            log.debug("Chargement du pipeline ML depuis %s", self._model_path)
             self._pipeline = joblib.load(self._model_path)
 
             with open(self._meta_path, "r", encoding="utf-8") as f:

@@ -5,16 +5,16 @@
 **Couteau suisse défensif pour l'analyse de menaces**
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://python.org)
-[![Rust](https://img.shields.io/badge/Rust-Engines-orange.svg)](#-moteurs-rust-haute-performance)
+[![Rust](https://img.shields.io/badge/Rust-Engines-orange.svg)](#-moteurs-rust)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-90%2F90%20passing-brightgreen.svg)](#-tests)
+[![Tests](https://img.shields.io/badge/Tests-81%2F105%20passing-orange.svg)](#-tests)
 [![Sources TI](https://img.shields.io/badge/Sources%20TI-12-orange.svg)](#-sources-de-threat-intelligence)
-[![Sigma Rules](https://img.shields.io/badge/Sigma%20Rules-3%2C693-purple.svg)](#-règles-sigma)
+[![Sigma Rules](https://img.shields.io/badge/Sigma%20Rules-3%2C564-purple.svg)](#-règles-sigma)
 [![YARA Rules](https://img.shields.io/badge/YARA%20Rules-2%2C130-blueviolet.svg)](#-règles-yara)
-[![Snort Rules](https://img.shields.io/badge/Snort%20IDS-47%2C518%20rules-red.svg)](#-moteur-snortsuricata-ids)
+[![Snort Rules](https://img.shields.io/badge/Snort%20IDS-7%2C448%20rules-red.svg)](#-moteur-snortsuricata-ids)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#-support-multi-os)
 
-*bt-knife est un outil CLI Python+Rust modulaire conçu pour les analystes Blue Team. Il interroge 12 sources de Threat Intelligence, analyse des fichiers avec 2 130+ règles YARA, détecte les menaces dans les logs avec 3 693 règles Sigma, et offre un IDS réseau intégré avec 47 518 règles Snort/Suricata — le tout depuis un terminal. Les moteurs de détection sont accélérés par des backends Rust (jusqu'à 21x plus rapide).*
+*bt-knife est un outil CLI Python+Rust modulaire conçu pour les analystes Blue Team. Il interroge 12 sources de Threat Intelligence, analyse des fichiers avec 2 130+ règles YARA, détecte les menaces dans les logs avec 3 564 règles Sigma, et offre un IDS réseau intégré avec 7 448 règles Snort/Suricata — le tout depuis un terminal. Les moteurs de détection sont accélérés par des backends Rust (jusqu'à 21x plus rapide).*
 
 </div>
 
@@ -45,7 +45,7 @@
 - [Sources TI](#-sources-de-threat-intelligence)
 - [Règles Sigma](#-règles-sigma)
 - [Règles YARA](#-règles-yara)
-- [Moteurs Rust](#-moteurs-rust-haute-performance)
+- [Moteurs Rust](#-moteurs-rust)
 - [Score de Risque](#-calcul-du-score-de-risque)
 - [Support Multi-OS](#-support-multi-os)
 - [ML Engine](#-ml-engine)
@@ -65,18 +65,18 @@
 | 🌍 **Analyse IP** | Géolocalisation, ASN, blacklists, AbuseIPDB, Shodan, OTX |
 | 🔗 **Analyse Domaine** | WHOIS, DNS, âge du domaine, certificats SSL, sources TI |
 | 🔑 **Lookup Hash** | Recherche SHA-256/MD5/SHA-1 dans VirusTotal, MalwareBazaar, etc. |
-| 📡 **Analyse PCAP** | Parse PCAP/PCAPNG, **conversations réseau** (qui→qui), IDS Snort/Suricata (47 518 règles), extraction IOCs, auto-analyse TI |
-| 📝 **Analyse Logs** | Extraction d'IOCs + détection **Sigma (3 693 règles** SigmaHQ) : brute force, web shells, SQLi, PowerShell, privesc, etc. |
+| 📡 **Analyse PCAP** | Parse PCAP/PCAPNG, **conversations réseau** (qui→qui), IDS Snort/Suricata (7 448 règles), extraction IOCs, auto-analyse TI |
+| 📝 **Analyse Logs** | Extraction d'IOCs + détection **Sigma (3 564 règles** SigmaHQ) : brute force, web shells, SQLi, PowerShell, privesc, etc. |
 | 📧 **Analyse Email** | MX, SPF/DKIM/DMARC (tableau), domaine jetable, HIBP breaches, âge WHOIS |
 | 🔍 **Analyse CVE** | NVD + CIRCL, CVSS v3.1 (barre visuelle), **CPE → produits affectés**, CWEs, exploits, références |
-| 🛡️ **IDS Réseau** | Moteur Snort/Suricata intégré (47 518 règles Emerging Threats), matching content/pcre/ports/flags sur PCAP |
+| 🛡️ **IDS Réseau** | Moteur Snort/Suricata intégré (7 448 règles Emerging Threats), matching content/pcre/ports/flags sur PCAP |
 | 🎯 **Reconstitution d'Attaque** | Corrélation multi-source (PCAP + logs + Sigma + Snort), **MITRE ATT&CK Kill Chain**, timeline chronologique, identification d'acteurs, score de risque, recommandations |
 | 🔌 **Monitoring Réseau** | Connexions actives (TCP/UDP), processus/PID, historique logins/SSH, historique web (Chrome/Firefox/Safari/Brave), analyse TI automatique des IPs |
 | 📦 **Analyse Bulk** | Analyse en masse depuis un fichier texte (auto-détection du type) |
 | 👁️ **Mode Watch** | Surveillance continue avec alertes de changement |
 | 📤 **Export IOC** | STIX 2.1, MISP, CSV |
 | ⚡ **Rate Limiting** | Fenêtre glissante par source (ex: VT = 4 req/min) |
-| 💾 **Cache** | Cache mémoire TTL 5 min — évite les requêtes redondantes |
+| 💾 **Cache** | Cache SQLite persistant (moteur Rust `cache_rs`, TTL configurable via `CACHE_*`) + cache mémoire 5 min des réponses API |
 | 🔄 **Retry** | Backoff exponentiel sur erreurs 429/500/502/503 |
 
 ---
@@ -84,83 +84,33 @@
 ## 🏗️ Architecture
 
 ```
-bt-knife/
-├── main.py                  # Point d'entrée CLI (14 commandes)
+bt-knife/                    # dossier du dépôt : bt-knife/bt-knife/
+├── main.py                  # Point d'entrée CLI (15 commandes)
 ├── config.py                # Chargement .env + settings
-├── pyproject.toml            # Package Python (pip install -e .)
-├── Cargo.toml               # Workspace Rust (moteurs haute performance)
+├── pyproject.toml           # Package Python (pip install -e .)
+├── requirements.txt         # Liste de dépendances plus complète que pyproject
+├── Cargo.toml               # Workspace Rust (7 moteurs)
 │
-├── core/
-│   ├── logger.py            # Logger Rich avec niveaux
-│   ├── reporter.py          # Affichage terminal/JSON/HTML
-│   └── utils.py             # Validation IP/URL/domaine, extracteurs IOC
-│
-├── sources/                 # 12 sources de Threat Intelligence
-│   ├── base_source.py       # Classe abstraite (RateLimiter, Cache, Retry)
-│   ├── virustotal.py        # VirusTotal (URL, Hash, IP, Domaine)
-│   ├── abuseipdb.py         # AbuseIPDB (IP)
-│   ├── otx_alienvault.py    # AlienVault OTX (URL, IP, Domaine, Hash)
-│   ├── urlscan.py           # URLScan.io (URL, Domaine)
-│   ├── threatfox.py         # ThreatFox/abuse.ch (URL, IP, Hash)
-│   ├── phishtank.py         # PhishTank (URL)
-│   ├── google_safebrowsing.py # Google Safe Browsing (URL)
-│   ├── hybrid_analysis.py   # Hybrid Analysis (Hash, URL)
-│   ├── metadefender.py      # MetaDefender/OPSWAT (Hash)
-│   ├── malware_bazaar.py    # MalwareBazaar (Hash)
-│   ├── urlhaus.py           # URLhaus (URL)
-│   └── shodan_source.py     # Shodan (IP)
-│
-├── modules/                 # Modules d'analyse
-│   ├── url_analyzer.py      # Analyse URL complète
-│   ├── file_analyzer.py     # Analyse fichier (YARA, PE, PDF, Office)
-│   ├── ip_analyzer.py       # Analyse IP (TI + géoloc + DNSBL + Tor)
-│   ├── domain_analyzer.py   # Analyse domaine
-│   ├── hash_lookup.py       # Recherche hash
-│   ├── pcap_analyzer.py     # Analyse PCAP (scapy + conversations + IDS)
-│   ├── log_analyzer.py      # Analyse logs
-│   ├── email_analyzer.py    # Analyse email (MX, SPF, HIBP)
-│   ├── cve_lookup.py        # Recherche CVE (NVD, CIRCL, CPE)
-│   ├── netmon_analyzer.py   # Monitoring réseau + historique + web
-│   ├── sigma_engine.py      # Moteur Sigma (3 693 règles, fallback Rust)
-│   ├── snort_engine.py      # Moteur Snort/Suricata (47 518 règles, fallback Rust)
-│   ├── attack_reconstructor.py # Reconstitution d'attaque MITRE ATT&CK
-│   ├── watch_mode.py        # Surveillance continue
-│   └── ioc_exporter.py      # Export STIX2/MISP/CSV
-│
-├── engines/                 # 🦀 Moteurs Rust (PyO3 + maturin)
-│   ├── snort_rs/            # IDS Snort — Aho-Corasick + PCRE + rayon
-│   │   ├── Cargo.toml
-│   │   └── src/lib.rs       # 609 lignes
-│   ├── sigma_rs/            # Détection Sigma — serde_yaml + rayon
-│   │   ├── Cargo.toml
-│   │   └── src/lib.rs       # 451 lignes
-│   └── yara_rs/             # Scanner YARA — wrapper yara-x (VirusTotal)
-│       ├── Cargo.toml
-│       └── src/lib.rs       # 176 lignes
-│
-├── ml/                      # Machine Learning
-│   └── threat_scorer.py     # Modèle LightGBM (25 features)
-│
-├── rules/                   # Règles YARA (2 130+ fichiers)
-│   └── ... (sous-répertoires par catégorie)
-│
-├── sigma_rules/             # Règles Sigma (3 693 fichiers YAML — SigmaHQ)
-│   ├── linux/               # SSH brute force, privesc, etc.
-│   ├── web/                 # Web shells, SQLi, XSS, etc.
-│   ├── windows/             # PowerShell, LOLBAS, UAC bypass, etc.
-│   └── ... (et beaucoup d'autres catégories)
-│
-├── snort_rules/             # Règles Snort/Suricata (47 518 — Emerging Threats Open)
-│   └── *.rules              # Fichiers .rules par catégorie
-│
-├── demo/                    # Fichiers de démonstration
-│   ├── capture.pcap         # Capture réseau de test
-│   └── sample_access.log    # Log Apache de test
-│
-└── tests/                   # 105 tests (pytest)
-    ├── test_core.py         # 29 tests (core, cache, rate limiter, sigma)
-    └── test_modules.py      # 61 tests (email, CVE, snort, IOC, CLI, utils)
+├── core/                    # logger.py (Rich), reporter.py (terminal/JSON/HTML), utils.py (wrapper de utils_rs)
+├── sources/                 # 12 sources TI : virustotal, abuseipdb, otx_alienvault, urlscan, threatfox,
+│                            #   phishtank, google_safebrowsing, hybrid_analysis, metadefender,
+│                            #   malwarebazaar, urlhaus, shodan  (+ base_source.py : RateLimiter, cache, retry)
+├── modules/                 # url / file / ip / domain / hash_lookup / pcap / log / email / cve_lookup /
+│                            #   netmon / watch_mode / attack_reconstructor / sigma_engine / snort_engine /
+│                            #   ioc_exporter / cache_manager / ml_engine
+├── ml/                      # features.py (collecte des 25 features), model.py (chargement/prédiction),
+│                            #   models/ (meta JSON versionnée ; .pkl ignoré par git, téléchargé depuis une release)
+├── scripts/update_rules.py  # Mise à jour des règles (commande update-rules)
+├── engines/                 # 🦀 7 moteurs Rust (PyO3 + maturin) — voir section dédiée
+├── rules/                   # Règles YARA (2 130 fichiers .yar, avec doublons de sous-dossiers)
+├── sigma_rules/             # Règles Sigma (3 693 fichiers, 3 684 chargées avec filtrage logsource)
+├── snort_rules/             # emerging-all.rules (7 448 règles chargées)
+├── templates/               # Modèles du rapport HTML
+└── tests/                   # Tests pytest (test_core.py, test_modules.py, test_api.py)
 ```
+
+Fichiers de démonstration (à la racine du dépôt, hors de `bt-knife/`) : `demo/capture.pcap`, `demo/sample_access.log`.
+Voir le [`README.md` racine](../README.md) pour la documentation complète de l'architecture (CLI, API FastAPI, Web UI React et moteur comportemental UEBA + RBA couplé à `sigma_rs`).
 
 ---
 
@@ -170,19 +120,21 @@ bt-knife/
 
 - **Python 3.10+**
 - **pip** ou **pipx**
+- **Rust (cargo) + maturin** : les 7 moteurs natifs sont **obligatoires** (`import utils_rs`, `cache_rs`, `sigma_rs`… au démarrage). Voir [Moteurs Rust](#-moteurs-rust).
 
 ### Installation rapide
 
 ```bash
 # Cloner le repository
-git clone https://github.com/votre-org/bt-knife.git
+git clone https://github.com/Tiemtore-dev/bt-knife.git
 cd bt-knife/bt-knife
 
 # Créer un environnement virtuel
 python3 -m venv .venv
 source .venv/bin/activate
 
-# Installation standard
+# 1. Compiler les moteurs Rust (obligatoire, voir section Moteurs Rust)
+# 2. Installation standard
 pip install -e .
 
 # Installation complète (YARA, scapy, pefile, etc.)
@@ -289,7 +241,7 @@ python main.py <commande> <cible> [options]
 
 ---
 
-### 🛠️ Liste des 14 Commandes
+### 🛠️ Liste des 15 Commandes
 
 #### 1. 🌐 `url` — Analyse d'URL
 Analyse une URL suspecte via 8+ sources TI, scoring Machine Learning et suivi des redirections.
@@ -326,7 +278,7 @@ bt-knife domain suspect.xyz --export misp
 ```
 
 #### 5. 🔑 `hash` — Lookup de Hash
-Recherche un hash MD5, SHA-1 ou SHA-256 dans les bases de malwares (VirusTotal, MalwareBazaar, Hybrid Analysis, MetaDefender, ThreatFox).
+Recherche un hash MD5, SHA-1, SHA-256 ou SHA-512 dans les bases de malwares (VirusTotal, MalwareBazaar, Hybrid Analysis, MetaDefender, ThreatFox).
 
 ```bash
 bt-knife hash 44d88612fea8a8f36de82e1278abb02f
@@ -334,7 +286,7 @@ bt-knife hash e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 -
 ```
 
 #### 6. 📡 `pcap` — Analyse Réseau PCAP & IDS Snort
-Parse une capture réseau, reconstitue les conversations (qui communique avec qui), applique les **47 518 règles IDS Snort/Suricata**, et auto-analyse les IOCs extraits.
+Parse une capture réseau, reconstitue les conversations (qui communique avec qui), applique les **7 448 règles IDS Snort/Suricata**, et auto-analyse les IOCs extraits.
 
 ```bash
 bt-knife pcap capture.pcap
@@ -343,7 +295,7 @@ bt-knife pcap capture.pcap --max-iocs 50
 ```
 
 #### 7. 📝 `log` — Analyse de Logs & Moteur Sigma
-Extrait automatiquement les IOCs des logs (Apache, Syslog, Auth, Windows) et applique **3 693 règles Sigma** pour détecter les comportements malveillants.
+Extrait automatiquement les IOCs des logs (Apache, Syslog, Auth, Windows) et applique **3 564 règles Sigma** pour détecter les comportements malveillants.
 
 ```bash
 bt-knife log /var/log/auth.log
@@ -409,10 +361,17 @@ bt-knife watch targets.txt --interval 1800 --alert-email SOC@company.com
 ```
 
 #### 14. 📊 `status` — État du Système
-Affiche un tableau récapitulatif de l'état des 12 sources TI, des moteurs Rust/Python et de la configuration des clés API.
+Affiche un tableau récapitulatif de l'état des 12 sources TI (activée/désactivée, clé requise ou non), du moteur ML et du cache SQLite.
 
 ```bash
 bt-knife status
+```
+
+#### 15. 🔄 `update-rules` — Mise à jour des règles
+Télécharge et met à jour les règles Sigma (SigmaHQ), YARA (Yara-Rules) et Snort/Suricata (Emerging Threats Open) via `scripts/update_rules.py` (Python pur, nécessite Internet).
+
+```bash
+bt-knife update-rules
 ```
 
 ---
@@ -483,7 +442,7 @@ python main.py reconstruct --pcap capture.pcap --log access.log -f json -o attac
 
 ## 📏 Règles Sigma
 
-bt-knife intègre un moteur Sigma natif avec **3 693 règles** téléchargées depuis [SigmaHQ](https://github.com/SigmaHQ/sigma). Le parser supporte les conditions booléennes complexes (AND/OR/NOT) via un évaluateur sécurisé.
+bt-knife intègre un moteur Sigma natif avec **3 564 règles chargées** (sur 3 693 fichiers) téléchargées depuis [SigmaHQ](https://github.com/SigmaHQ/sigma). Le parser supporte les conditions booléennes complexes (AND/OR/NOT) via un évaluateur sécurisé.
 
 ### Sources
 
@@ -512,7 +471,7 @@ tags:
 
 ## 🛡️ Moteur Snort/Suricata IDS
 
-bt-knife intègre un moteur IDS réseau avec **47 518 règles** [Emerging Threats Open](https://rules.emergingthreats.net/).
+bt-knife intègre un moteur IDS réseau avec **7 448 règles** [Emerging Threats Open](https://rules.emergingthreats.net/).
 
 ### Fonctionnement
 
@@ -537,46 +496,44 @@ Le répertoire `rules/` contient **2 130+ règles YARA** (source : [YARA-Rules](
 
 ---
 
-## 🦀 Moteurs Rust Haute Performance
+## 🦀 Moteurs Rust
 
-bt-knife intègre des moteurs de détection écrits en **Rust** (via [PyO3](https://pyo3.rs/) + [maturin](https://maturin.rs/)), offrant un gain de performance significatif tout en conservant un fallback Python transparent.
+bt-knife s'appuie sur **7 moteurs Rust** (PyO3 + maturin), chargés par `import` direct : **il n'y a plus de repli Python**.
+Sans leur compilation, la CLI ne démarre pas (`ModuleNotFoundError`).
 
-### Moteurs disponibles
+| Moteur | Rôle | API Python exposée |
+|--------|------|--------------------|
+| `utils_rs` | Hash (MD5/SHA1/SHA256/SHA512), entropie, validation URL/IP/domaine/hash, extraction d'IOCs, base64, typosquatting, constantes | fonctions (`hash_file`, `extract_base64_payloads`, `check_typosquatting`, …) |
+| `cache_rs` | Cache SQLite (get/set/TTL/stats/cleanup) | `CacheManager` |
+| `ioc_export_rs` | Export STIX 2.1, MISP, CSV | `export_stix2`, `export_misp`, `export_csv` |
+| `log_analyzer_rs` | Parsing de logs et extraction d'IOCs (mmap + rayon) | `parse_log_file` |
+| `sigma_rs` | Moteur Sigma (serde_yaml + regex + rayon) | `SigmaEngine` (`load_rules`, `scan_line`, `scan_file`) |
+| `snort_rs` | IDS Snort/Suricata (Aho-Corasick + regex) | `SnortEngine` (`load_rules`, `scan_packet`) |
+| `yara_rs` | Scanner YARA (yara-x) | `YaraScanner` — **non utilisé** par la CLI (`file_analyzer` utilise `yara-python`) |
 
-| Moteur | Crate Rust | Technologie | Benchmark vs Python |
-|--------|-----------|-------------|--------------------|
-| **snort_rs** | `aho-corasick` + `regex` + `rayon` | Multi-pattern matching parallèle | ~1x load, **3-5x scan** |
-| **sigma_rs** | `serde_yaml` + `regex` + `rayon` | Parsing YAML + matching parallèle | **🔥 21.3x plus rapide** |
-| **yara_rs** | `yara-x` (VirusTotal) | Scanner YARA natif Rust | Compilation WASM |
+> Les anciens chiffres de performance (« 21x plus rapide ») comparaient avec une implémentation Python supprimée : ils ne sont plus vérifiables.
 
-### Architecture hybride
-
-Chaque module Python détecte automatiquement la présence du backend Rust :
-
-```python
-# Fallback automatique — aucune configuration requise
-try:
-    import sigma_rs as _sigma_rust
-    _USE_RUST_SIGMA = True  # 21x plus rapide
-except ImportError:
-    _sigma_rust = None
-    _USE_RUST_SIGMA = False  # Python pur en fallback
-```
-
-### Installation des moteurs Rust
+### Compilation
 
 ```bash
-# Prérequis : Rust 1.70+ et maturin
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 pip install maturin
 
-# Compiler et installer les moteurs
-cd engines/snort_rs && maturin develop --release && cd ../..
-cd engines/sigma_rs && maturin develop --release && cd ../..
-cd engines/yara_rs && maturin develop --release && cd ../..
+# Crates avec pyproject.toml (maturin standard)
+for c in utils_rs cache_rs ioc_export_rs log_analyzer_rs; do
+  maturin develop --release -m engines/$c/Cargo.toml
+done
+
+# sigma_rs, snort_rs, yara_rs : pas de pyproject.toml dans la crate → maturin récupère le pyproject.toml
+# setuptools du parent et n'installe pas le module (constaté). Contournement :
+cargo build --release -p sigma_rs -p snort_rs
+SP=$(python -c "import site;print(site.getsitepackages()[0])")
+cp target/release/libsigma_rs.dylib "$SP/sigma_rs.cpython-$(python -c 'import sys;print(f"{sys.version_info.major}{sys.version_info.minor}")')-darwin.so"   # idem snort_rs ; .so sous Linux
 ```
 
-> 💡 **Sans Rust ?** bt-knife fonctionne parfaitement en Python pur. Les moteurs Rust sont un **accélérateur optionnel**.
+> ⚠️ Point à corriger avant publication : ajouter un `pyproject.toml` (backend maturin) dans `sigma_rs`, `snort_rs` et `yara_rs`.
+> `yara_rs` compile mais, sur le poste d'audit (macOS), la bibliothèque produite est refusée par `dlopen` ; comme la CLI ne l'utilise pas, cela n'empêche pas son fonctionnement.
+
 
 ---
 
@@ -650,14 +607,15 @@ bt-knife fonctionne sur **macOS**, **Linux** et **Windows** avec adaptation auto
 
 ## 🤖 ML Engine
 
-bt-knife utilise un modèle **LightGBM** entraîné sur 25 features pour le scoring de phishing/malware des URLs :
+Un modèle **LightGBM** calibré (isotonique, seuil `0.4569`) donne un score de phishing/malware pour les **URLs** uniquement
+(`url --no-ml` pour le désactiver ; `ML_ENABLED=false` dans `.env`).
 
-- Longueur URL, nombre de sous-domaines, caractères spéciaux
-- Âge du domaine, entropie du hostname
-- Présence de termes suspects (login, secure, bank, etc.)
-- Résultats des sources TI (détections, scores)
-
-**Seuil de décision calibré** : `0.4569` (calibration isotonique)
+- **25 features** collectées en direct par `ml/features.py` : DNS (TTL, enregistrements A/AAAA/MX), TLS (certificat),
+  RDAP/WHOIS (âge, expiration, statuts, serveurs de noms), réseau/GeoIP (RTT, préfixe, pays), forme de l'URL
+  (longueur, entropie, points, slashs, sous-domaines, TLD). Les résultats des sources TI ne sont **pas** des features.
+- Le fichier `.pkl` (183 Mo) n'est pas versionné : il est téléchargé au premier usage depuis la release GitHub `v1.0.0`
+  (vérification SHA256 si `BT_KNIFE_MODEL_SHA256` est défini).
+- Ce modèle est en cours de ré-entraînement : voir le projet dédié `bt-url` pour l'analyse d'URL seule.
 
 ---
 
@@ -679,23 +637,25 @@ python main.py domain evil.com --export csv --export-file rapport.csv
 ## 🧪 Tests
 
 ```bash
-# Installer les dépendances de test
-pip install -e ".[dev]"
-
-# Lancer tous les tests
+pip install -e ".[dev]"      # après compilation des moteurs Rust
 python -m pytest tests/ -v
-
-# Résultat attendu :
-# 90 passed (≈55s)
 ```
 
-**3 suites de tests — 105 tests au total :**
+**105 tests collectés** (`test_core.py` : 29, `test_modules.py` : 76). Résultat constaté lors de l'audit avec les moteurs
+compilés : **81 passent, 24 échouent**. Les échecs viennent de la migration vers Rust : certains tests importent encore
+les anciennes classes Python supprimées (`SigmaRule`, parseurs de règles Snort…) ou attendent l'ancien comportement de
+`export_iocs`. Les tests ont besoin d'Internet pour certains cas (CVE, DNS).
 
-| Suite | Tests | Couverture |
-|---|---|---|
-| `test_core.py` | 29 | RateLimiter, ResponseCache, SourceResult, SigmaEngine, Utils, Sources |
-| `test_modules.py` | 51 | Email (mock API), CVE (mock NVD/CIRCL), IOC Exporter, BaseSource, CLI, Utils avancés |
-| `test_modules.py` (Snort) | 10 | Parsing règles, content matching, port/protocol filter, pcre, nocase, chargement Emerging Threats |
+---
+
+## 🐞 Problèmes connus (audit)
+
+- `bt-knife --offline email <adresse>` plante (`mx_result` non défini dans `modules/email_analyzer.py`) ; fonctionne en ligne.
+- Sans aucune source disponible (`--offline`, pas de clé), `hash`/`domain`/`ip` renvoient « CLEAN (0.00) » : absence de donnée ≠ sain.
+- Le typosquatting compare le nom complet à une courte liste de marques : `example.com` ressort « similaire à apple.com ».
+- `pcap` sur `demo/capture.pcap` : 103 039 alertes Snort de priorité 3 (bruit élevé).
+- `pip install .` n'embarque pas `ml/`, `scripts/` ni les règles (`pyproject.toml` n'inclut que `core`, `modules`, `sources`) :
+  `update-rules` et le ML ne fonctionnent que depuis le dossier source.
 
 ---
 
@@ -704,7 +664,7 @@ python -m pytest tests/ -v
 ### ✅ Réalisé
 
 - [x] **Support Multi-OS** — Windows (Event Log, netstat, Edge), macOS, Linux
-- [x] **Moteurs Rust** — snort_rs (Aho-Corasick), sigma_rs (21x faster), yara_rs (yara-x)
+- [x] **Moteurs Rust** — 7 crates : utils_rs, cache_rs, ioc_export_rs, log_analyzer_rs, sigma_rs, snort_rs, yara_rs
 - [x] **Monitoring Réseau** — Connexions actives, historique logins/SSH, historique web
 - [x] **Analyse TI automatique** — Scoring IP avec AbuseIPDB, Shodan, DNSBL, Tor
 - [x] **Reconstitution d'attaque** — Corrélation multi-source MITRE ATT&CK

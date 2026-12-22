@@ -245,7 +245,6 @@ async def cmd_cve(args):
 
 async def cmd_bulk(args):
     """Analyse en masse d'IOCs depuis un fichier texte."""
-    import asyncio
     import os
     from core.utils import is_valid_ip, is_valid_url, is_valid_domain, normalize_url
     from core.reporter import report
@@ -559,6 +558,16 @@ Exemples d'utilisation :
         help="Mettre à jour automatiquement les règles de détection (Sigma, YARA, Snort)",
     )
 
+    # serve parser (API REST + Web UI)
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Lancer l'API REST FastAPI et l'interface Web (port 8000 par défaut)",
+    )
+    serve_parser.add_argument("--host", default="127.0.0.1", help="Adresse d'écoute (défaut: 127.0.0.1)")
+    serve_parser.add_argument("--port", type=int, default=8000, help="Port d'écoute (défaut: 8000)")
+    serve_parser.add_argument("--reload", action="store_true", help="Rechargement automatique (dev)")
+    serve_parser.add_argument("--no-preload", action="store_true", help="Désactiver le préchauffage des moteurs")
+
     return parser
 
 
@@ -566,6 +575,18 @@ async def cmd_update_rules(args):
     """Met à jour les règles de détection (Sigma, YARA, Snort)."""
     from scripts.update_rules import update_all_rules
     update_all_rules()
+
+
+def cmd_serve(args):
+    """Démarre l'API REST FastAPI et l'interface Web bt-knife."""
+    from api.app import run_server
+
+    run_server(
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+        preload=not args.no_preload,
+    )
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -599,6 +620,7 @@ def main():
         "reconstruct": cmd_reconstruct,
         "netmon": cmd_netmon,
         "update-rules": cmd_update_rules,
+        "serve": cmd_serve,
     }
 
     handler = commands.get(args.command)
@@ -616,7 +638,10 @@ def main():
         console.print(BANNER.format(version=VERSION))
 
     try:
-        asyncio.run(handler(args))
+        if args.command == "serve":
+            handler(args)
+        else:
+            asyncio.run(handler(args))
     except KeyboardInterrupt:
         console.print("\n[yellow]⏹️ Interrompu par l'utilisateur[/]")
         sys.exit(130)
