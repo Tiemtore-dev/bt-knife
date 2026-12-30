@@ -95,7 +95,7 @@ export function DashboardPage({
   };
 
   const quickNav = [
-    { route: "analyzer" as const, label: "Analyseur IOC", desc: "IP, Domaine, Hash, CVE, Bulk", icon: Globe },
+    { route: "analyzer" as const, label: "Analyseur IOC", desc: "IP, Domaine, Hash, Bulk & Extract", icon: Globe },
     { route: "files" as const, label: "Fichiers & YARA", desc: "Hashes, PE/PDF/Office, entropie, 2 000+ règles YARA", icon: FileSearch },
     { route: "pcap" as const, label: "PCAP & Snort IDS", desc: "Conversations réseau, DNS/HTTP, 7 448 règles Snort", icon: Network },
     { route: "logs" as const, label: "Logs & Sigma", desc: "Extraction Rust mmap + 3 684 règles SigmaHQ", icon: ScrollText },

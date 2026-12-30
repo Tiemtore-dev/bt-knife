@@ -356,7 +356,7 @@ export default function App() {
             </Button>
           </div>
           <p id="auth-dialog-desc" style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-fg-muted)" }}>
-            Saisissez le jeton API généré dans <code className="mono">bt-knife/.donzark-api.token</code> (ou défini via <code className="mono">DONZARK_API_TOKEN</code>).
+            Saisissez le jeton API généré dans <code className="mono">donzark/.donzark-api.token</code> (ou défini via <code className="mono">DONZARK_API_TOKEN</code>).
           </p>
           <TextField
             label="Jeton API"

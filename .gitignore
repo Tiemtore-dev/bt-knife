@@ -59,13 +59,13 @@ donzark-watch-state.json
 *.db-wal
 *.db-shm
 node_modules/
-bt-knife-web/dist/
-bt-knife-web/tsconfig.tsbuildinfo
-!bt-knife-web/index.html
+donzark-web/dist/
+donzark-web/tsconfig.tsbuildinfo
+!donzark-web/index.html
 
 # Detection rules runtime sync state & heavy downloaded Snort packs
 **/.sync_state.json
-bt-knife/snort_rules/*/
+donzark/snort_rules/*/
 
 # Moteur comportemental (jeux de données lourds et artefacts temporaires)
 behavioral_engine/data/

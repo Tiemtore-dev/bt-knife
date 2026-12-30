@@ -20,12 +20,12 @@ jobs:
 
       - name: Install dependencies
         run: |
-          cd bt-knife
+          cd donzark
           pip install -e ".[dev]"
 
       - name: Check imports & CLI help
         run: |
-          cd bt-knife
+          cd donzark
           python -c "
           from sources import get_all_sources
           from modules.file_analyzer import analyze_file
@@ -34,7 +34,6 @@ jobs:
           from modules.hash_lookup import analyze_hash
           from modules.pcap_analyzer import analyze_pcap
           from modules.log_analyzer import analyze_log
-          from modules.cve_lookup import analyze_cve
           from modules.behavioral_analyzer import analyze_behavioral_log
           from modules.sigma_engine import SigmaEngine
           from modules.snort_engine import SnortEngine
@@ -61,33 +60,20 @@ jobs:
 
       - name: Install dependencies
         run: |
-          cd bt-knife
+          cd donzark
           pip install -e ".[dev]"
 
       - name: Create .env from secrets
         run: |
-          cd bt-knife
+          cd donzark
           echo "VIRUSTOTAL_API_KEY=${{ secrets.VIRUSTOTAL_API_KEY }}" > .env
           echo "ABUSEIPDB_API_KEY=${{ secrets.ABUSEIPDB_API_KEY }}" >> .env
           echo "URLSCAN_API_KEY=${{ secrets.URLSCAN_API_KEY }}" >> .env
           echo "OTX_API_KEY=${{ secrets.OTX_API_KEY }}" >> .env
 
-      - name: Test CVE lookup (free, no API key)
-        run: |
-          cd bt-knife
-          python -c "
-          import asyncio, sys
-          sys.path.insert(0,'.')
-          from modules.cve_lookup import analyze_cve
-          result = asyncio.run(analyze_cve('CVE-2021-44228', timeout=15))
-          assert result.get('nvd',{}).get('found'), 'NVD should find Log4Shell'
-          assert result.get('risk',{}).get('cvss_score') == 10.0, 'CVSS should be 10.0'
-          print('✅ CVE integration check passed')
-          "
-
       - name: Test Sigma engine
         run: |
-          cd bt-knife
+          cd donzark
           python -c "
           import sys; sys.path.insert(0,'.')
           from modules.sigma_engine import SigmaEngine

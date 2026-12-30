@@ -1,4 +1,4 @@
-# `bt-knife/` — Donzark Core Python CLI, FastAPI REST API & 8 Rust Crates
+# `donzark/` — Donzark Core Python CLI, FastAPI REST API & 8 Rust Crates
 
 This subdirectory contains the Python package, FastAPI backend, detection rule sets, and Cargo workspace (7 PyO3 Rust engines + shared `log_common` crate) for **Donzark** *(formerly `bt-knife`)*.
 
@@ -20,4 +20,4 @@ python main.py status
 python main.py serve
 ```
 
-> Why is there a `bt-knife/bt-knife/` nesting? The repository root groups the core package (`bt-knife/`), the React frontend (`bt-knife-web/`), the behavioral engine (`behavioral_engine/`), and documentation (`docs/`). All Python/Cargo commands run inside `bt-knife/`.
+> The repository root groups the core package (`donzark/`), the React frontend (`donzark-web/`), the behavioral engine (`behavioral_engine/`), and documentation (`docs/`). All Python/Cargo commands run inside `donzark/`.

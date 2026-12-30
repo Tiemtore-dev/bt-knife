@@ -161,9 +161,6 @@ export const api = {
   analyzeHash: (payload: { hash: string; timeout?: number; offline?: boolean | null }) =>
     request<GenericAnalysisResult>("/analyze/hash", { method: "POST", body: JSON.stringify(payload) }),
 
-  analyzeCve: (payload: { cve_id: string; timeout?: number; offline?: boolean | null }) =>
-    request<GenericAnalysisResult>("/analyze/cve", { method: "POST", body: JSON.stringify(payload) }),
-
   analyzeBulk: (payload: {
     iocs: string[];
     max_iocs?: number;

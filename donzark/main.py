@@ -184,19 +184,6 @@ async def cmd_watch(args):
     )
 
 
-async def cmd_cve(args):
-    """Recherche un CVE."""
-    from modules.cve_lookup import analyze_cve
-    from core.reporter import report
-
-    if args.offline:
-        console.print("[yellow]⚠️ Mode OFFLINE : la recherche CVE nécessite un accès API (NVD/CIRCL) — ignorée.[/]")
-        return
-
-    result = await analyze_cve(args.target, timeout=args.timeout)
-    report(result, format=args.format, save_path=args.output, quiet=args.quiet)
-
-
 async def cmd_bulk(args):
     """Analyse en masse d'IOCs depuis un fichier texte."""
     import os
@@ -340,7 +327,6 @@ Exemples d'utilisation :
   donzark ip 185.143.223.1 -f html -o out.html # Analyser une IP et exporter en HTML
   donzark domain evil.com --export stix2     # Analyser un domaine et exporter en STIX 2.1
   donzark hash 44d88612fea8a8f36de82e1278abb02f # Analyser un hash (MD5/SHA1/256/512)
-  donzark cve CVE-2021-44228                 # Rechercher les infos d'un CVE (NVD/CIRCL)
 
   [Analyse de fichiers et réseau]
   donzark file malware.exe --format json     # Analyser un fichier (YARA, SSDeep, PE, OLE)
@@ -424,10 +410,6 @@ Exemples d'utilisation :
     bulk_parser = subparsers.add_parser("bulk", help="Analyse en masse d'IOCs depuis un fichier texte")
     bulk_parser.add_argument("target", help="Fichier texte avec un IOC par ligne")
     bulk_parser.add_argument("--max-iocs", type=int, default=50, help="Nombre max d'IOCs à analyser (défaut: 50)")
-
-    # ── CVE ──────────────────────────────────────────────────────────────
-    cve_parser = subparsers.add_parser("cve", help="Recherche un CVE (NVD + CIRCL)")
-    cve_parser.add_argument("target", help="Identifiant CVE (ex: CVE-2024-1234)")
 
     # ── Netmon ──────────────────────────────────────────────────────────
     netmon_parser = subparsers.add_parser(
@@ -524,7 +506,6 @@ def main():
         "watch": cmd_watch,
         "status": cmd_status,
         "bulk": cmd_bulk,
-        "cve": cmd_cve,
         "netmon": cmd_netmon,
         "update-rules": cmd_update_rules,
         "serve": cmd_serve,

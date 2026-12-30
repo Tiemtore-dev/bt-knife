@@ -5,7 +5,6 @@ import {
   Key,
   Layers,
   Search,
-  Shield,
   Tag,
 } from "lucide-react";
 import { api } from "../api/client";
@@ -13,13 +12,12 @@ import type { GenericAnalysisResult } from "../types/btknife";
 import { ResultHeaderAndSources } from "../components/ResultHeaderAndSources";
 import { Button, ErrorAlert, RiskBadge, StatCard, TextField } from "../components/ui";
 
-type AnalyzerTab = "ip" | "domain" | "hash" | "cve" | "bulk" | "extract";
+type AnalyzerTab = "ip" | "domain" | "hash" | "bulk" | "extract";
 
 const TABS: Array<{ id: AnalyzerTab; label: string; icon: typeof Globe; placeholder?: string }> = [
   { id: "ip", label: "IP", icon: Globe, placeholder: "185.143.223.1" },
   { id: "domain", label: "Domaine", icon: Tag, placeholder: "example.com" },
   { id: "hash", label: "Hash", icon: Key, placeholder: "44d88612fea8a8f36de82e1278abb02f" },
-  { id: "cve", label: "CVE", icon: Shield, placeholder: "CVE-2021-44228" },
   { id: "bulk", label: "Analyse Bulk", icon: Layers },
   { id: "extract", label: "Extracteur IOC", icon: FileText },
 ];
@@ -114,9 +112,6 @@ export function AnalyzerPage({
         case "hash":
           res = await api.analyzeHash({ hash: val, offline });
           break;
-        case "cve":
-          res = await api.analyzeCve({ cve_id: val, offline });
-          break;
       }
       setResult(res);
     } catch (err) {
@@ -154,7 +149,7 @@ export function AnalyzerPage({
           Analyseur IOC &amp; Threat Intelligence
         </h1>
         <p style={{ margin: 0, color: "var(--color-fg-muted)", fontSize: "var(--text-sm)" }}>
-          Interrogation parallèle des 12 sources TI, DNS/WHOIS/SSL, CVE NVD/CIRCL, analyse bulk et extraction Rust.
+          Interrogation parallèle des 12 sources TI, DNS/WHOIS/SSL, analyse bulk et extraction Rust.
         </p>
       </div>
 
@@ -403,77 +398,6 @@ function AnalyzerSpecificDetails({ result }: { result: GenericAnalysisResult }) 
             </div>
           )}
         </div>
-      </div>
-    );
-  }
-
-  if (type === "cve") {
-    const summary = (result.summary || {}) as { description?: string; published?: string; cwes?: string[] };
-    const cvss = (result.cvss || {}) as { score?: number; severity?: string; vector?: string };
-    const products = (result.affected_products || []) as string[];
-    const refs = (result.references || []) as Array<{ source?: string; url?: string } | string>;
-
-    return (
-      <div className="stack">
-        <div className="card stack">
-          <div className="split">
-            <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>Détails CVE</h3>
-            {cvss.score !== undefined && (
-              <span className="badge" data-tone={cvss.score >= 7 ? "danger" : "warning"}>
-                CVSS {cvss.score} ({cvss.severity})
-              </span>
-            )}
-          </div>
-          <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>{summary.description || "Aucune description."}</p>
-          {cvss.vector && (
-            <div className="mono" style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>
-              Vecteur : {cvss.vector}
-            </div>
-          )}
-          {summary.cwes && summary.cwes.length > 0 && (
-            <div className="cluster">
-              {summary.cwes.map((c) => (
-                <span key={c} className="badge">{c}</span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {products.length > 0 && (
-          <div className="card stack">
-            <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-              Produits affectés (CPE)
-            </h3>
-            <ul className="mono" style={{ margin: 0, paddingInlineStart: "1.25rem", fontSize: "var(--text-xs)" }}>
-              {products.slice(0, 15).map((p, idx) => (
-                <li key={idx}>{String(p)}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {refs.length > 0 && (
-          <div className="card stack">
-            <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>Références</h3>
-            <ul style={{ margin: 0, paddingInlineStart: "1.25rem", fontSize: "var(--text-xs)" }}>
-              {refs.slice(0, 10).map((r, i) => {
-                const rawUrl = (typeof r === "string" ? r : r.url || "").trim();
-                const isSafeHttp = /^https?:\/\//i.test(rawUrl);
-                return (
-                  <li key={i} className="mono" style={{ overflowWrap: "anywhere" }}>
-                    {isSafeHttp ? (
-                      <a href={rawUrl} target="_blank" rel="noreferrer noopener" style={{ color: "var(--color-accent)" }}>
-                        {rawUrl} (nouvel onglet)
-                      </a>
-                    ) : (
-                      <span>{rawUrl}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
       </div>
     );
   }

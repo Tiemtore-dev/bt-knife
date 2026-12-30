@@ -2,7 +2,7 @@
 api/app.py — Application FastAPI principale pour bt-knife.
 ═══════════════════════════════════════════════════════════
 Expose l'API REST v1 (/api/v1/*), la documentation OpenAPI (/docs)
-et sert l'interface Web React compilée (bt-knife-web/dist) lorsque présente.
+et sert l'interface Web React compilée (donzark-web/dist) lorsque présente.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from config import BASE_DIR
 from core.logger import log
 from core.utils import VERSION
 
-DEFAULT_WEB_DIST = BASE_DIR.parent / "bt-knife-web" / "dist"
+DEFAULT_WEB_DIST = BASE_DIR.parent / "donzark-web" / "dist"
 
 
 def create_app(
@@ -121,7 +121,7 @@ def create_app(
     application.include_router(behavioral.router)
     application.include_router(monitoring.router)
 
-    # ── Service du frontend Web SPA (bt-knife-web/dist) ─────────────────────
+    # ── Service du frontend Web SPA (donzark-web/dist) ─────────────────────
     dist_dir = frontend_dist
     if dist_dir is None:
         env_dist = os.getenv("BT_KNIFE_WEB_DIST", "").strip()
@@ -166,7 +166,7 @@ def create_app(
                     "docs": "/docs",
                     "health": "/api/v1/health",
                     "web_ui_built": False,
-                    "hint": "Exécutez 'npm run build' dans bt-knife-web/ pour servir l'interface Web sur /",
+                    "hint": "Exécutez 'npm run build' dans donzark-web/ pour servir l'interface Web sur /",
                 }
             )
 

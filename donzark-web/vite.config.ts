@@ -8,7 +8,7 @@ function readLocalDevToken(): string | undefined {
   if (process.env.DONZARK_API_TOKEN) return process.env.DONZARK_API_TOKEN;
   if (process.env.BT_KNIFE_API_TOKEN) return process.env.BT_KNIFE_API_TOKEN;
   for (const name of [".donzark-api.token", ".bt-knife-api.token"]) {
-    const tokenPath = path.resolve(__dirname, `../bt-knife/${name}`);
+    const tokenPath = path.resolve(__dirname, `../donzark/${name}`);
     try {
       if (fs.existsSync(tokenPath)) {
         const val = fs.readFileSync(tokenPath, "utf-8").trim();

@@ -13,7 +13,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from api.schemas import (
     BulkAnalyzeRequest,
-    CveAnalyzeRequest,
     DomainAnalyzeRequest,
     ExtractIocsRequest,
     HashAnalyzeRequest,
@@ -77,23 +76,6 @@ async def analyze_hash_endpoint(payload: HashAnalyzeRequest, request: Request) -
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
     return _record(request, "hash", payload.hash, result)
-
-
-@router.post("/analyze/cve", summary="Rechercher une vulnérabilité CVE (NVD, CIRCL, CVSS, CPE, exploits)")
-async def analyze_cve_endpoint(payload: CveAnalyzeRequest, request: Request) -> dict:
-    from modules.cve_lookup import analyze_cve
-
-    effective_offline = payload.offline if payload.offline is not None else is_offline()
-    if effective_offline:
-        raise HTTPException(
-            status_code=409,
-            detail="Mode hors-ligne actif : la recherche CVE nécessite un accès réseau (NVD / CIRCL)",
-        )
-
-    result = await analyze_cve(payload.cve_id, timeout=payload.timeout)
-    if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
-    return _record(request, "cve", payload.cve_id, result)
 
 
 @router.post("/analyze/bulk", summary="Analyse en masse d'une liste d'IOCs avec auto-détection du type")

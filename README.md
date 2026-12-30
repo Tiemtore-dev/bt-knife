@@ -43,7 +43,7 @@
 ## Quick Start
 
 ```bash
-git clone https://github.com/Tiemtore-dev/bt-knife.git && cd bt-knife/bt-knife
+git clone https://github.com/Tiemtore-dev/bt-knife.git donzark && cd donzark/donzark
 pip install -e ".[full]" && cp .env.example .env
 python main.py update-rules                    # Sync Sigma, YARA & Snort/Suricata rule packs
 python main.py status                          # Verify TI keys, engines & cache
@@ -53,8 +53,8 @@ python main.py log /var/log/nginx/access.log   # First local scan with Sigma + I
 To launch the **full Web UI + FastAPI REST API** (`http://127.0.0.1:8000/`):
 
 ```bash
-cd ../bt-knife-web && npm ci && npm run build
-cd ../bt-knife && python main.py serve
+cd ../donzark-web && npm ci && npm run build
+cd ../donzark && python main.py serve
 ```
 
 > **Prerequisites:** Python **3.10+** (validated locally on 3.12/3.14), Node.js **18+** (for the React Web UI), and optionally **Rust/Cargo + `maturin`** (to rebuild the native PyO3 engines). Works on **macOS, Linux, and Windows**.
@@ -65,7 +65,7 @@ cd ../bt-knife && python main.py serve
 
 | Pillar | What it does | Engine / Sources |
 |---|---|---|
-| **Threat Intelligence (IOC)** | Enrich **IPs, Domains, Hashes (MD5/SHA-1/SHA-256/SHA-512), CVEs**, and bulk indicator lists with rate limiting, exponential backoff, and SQLite/RAM cache | 12 TI sources: VirusTotal, AbuseIPDB, OTX AlienVault, URLScan.io, ThreatFox, PhishTank, Google Safe Browsing, Hybrid Analysis, MetaDefender, MalwareBazaar, URLhaus, Shodan + NVD/CIRCL |
+| **Threat Intelligence (IOC)** | Enrich **IPs, Domains, Hashes (MD5/SHA-1/SHA-256/SHA-512)**, and bulk indicator lists with rate limiting, exponential backoff, and SQLite/RAM cache | 12 TI sources: VirusTotal, AbuseIPDB, OTX AlienVault, URLScan.io, ThreatFox, PhishTank, Google Safe Browsing, Hybrid Analysis, MetaDefender, MalwareBazaar, URLhaus, Shodan |
 | **Files & Malware Triage** | Static inspection for PE, PDF, Office, and ZIP files, entropy calculation, hashes, `ssdeep` fuzzy hashing | **5,030 active YARA rules** (`yara_rs` / `yara-python`, 14 skipped) |
 | **Network & PCAP IDS** | Parse PCAP/PCAPNG captures, reconstruct conversations, extract DNS/HTTP/IOCs, auto-enrich IPs & domains via TI | **84,622 active Snort/Suricata rules** synced via `update-rules` (`snort_rs` Rust engine) |
 | **Logs & Structured Sigma** | High-speed `mmap` log scanning (`log_analyzer_rs`) across SSH/PAM, Apache/Nginx, Syslog, and Windows/Sysmon EVTX/JSON | **4,947 loaded Sigma rules** (out of 5,043 YAML files) with **strict `logsource` filtering** (`sigma_rs` Rust engine) |
@@ -77,7 +77,7 @@ cd ../bt-knife && python main.py serve
 
 ![bt-knife Web Dashboard](docs/dashboard.png)
 
-> *Note: screenshot captured prior to adding the **Behavioral (UEBA)** sidebar route (now live in `bt-knife-web/src/App.tsx`).*
+> *Note: screenshot captured prior to adding the **Behavioral (UEBA)** sidebar route (now live in `donzark-web/src/App.tsx`).*
 
 ---
 
@@ -85,7 +85,7 @@ cd ../bt-knife && python main.py serve
 
 ```mermaid
 flowchart LR
-    A["Ingestion<br/>IP / Domain / Hash / CVE<br/>File / PCAP / EVTX / Logs"] --> B["Known Threats<br/>sigma_rs (4,947 rules)<br/>snort_rs · yara_rs · 12 TI"]
+    A["Ingestion<br/>IP / Domain / Hash<br/>File / PCAP / EVTX / Logs"] --> B["Known Threats<br/>sigma_rs (4,947 rules)<br/>snort_rs · yara_rs · 12 TI"]
     A --> C["Per-Entity UEBA<br/>1 model / user · 1 / host<br/>Channel A (endpoint) · B (email)"]
     B --> D["Corroboration & RBA<br/>Decaying cumulative risk<br/>corroborated / unknown / known"]
     C --> D
@@ -95,14 +95,14 @@ flowchart LR
 ### Repository Layout
 
 ```text
-bt-knife/
+donzark/
 ├── .github/workflows/ci.yml        # Import check, CLI smoke check & optional integration job
-├── bt-knife/                       # Core Python package + FastAPI REST API + 8 Rust crates
+├── donzark/                        # Core Python package + FastAPI REST API + 8 Rust crates
 │   ├── main.py                     # CLI entry point (donzark)
 │   ├── config.py                   # Environment / .env configuration loader
 │   ├── Cargo.toml                  # Rust workspace (7 PyO3 engines + shared log_common)
 │   ├── api/                        # REST API v1 (/api/v1/*), HMAC token/cookie auth, strict CSP
-│   │   ├── app.py                  # FastAPI app + serves bt-knife-web/dist SPA
+│   │   ├── app.py                  # FastAPI app + serves donzark-web/dist SPA
 │   │   ├── schemas.py              # Pydantic v2 contracts
 │   │   ├── security.py             # Auth, CORS/Origin, TrustedHost, sensitive-path blocking
 │   │   ├── state.py                # EngineRegistry, SQLite ScanHistoryStore, Watch/Job managers
@@ -110,7 +110,7 @@ bt-knife/
 │   ├── core/                       # logger.py, reporter.py (terminal/JSON/HTML), utils.py
 │   ├── engines/                    # 8 Rust crates: sigma_rs, snort_rs, yara_rs, log_analyzer_rs,
 │   │                               #   ioc_export_rs, cache_rs, utils_rs, log_common
-│   ├── modules/                    # ip, domain, hash, cve, file, pcap, log, netmon, watch,
+│   ├── modules/                    # ip, domain, hash, file, pcap, log, netmon, watch,
 │   │                               #   sigma_engine, snort_engine, ioc_exporter, cache_manager,
 │   │                               #   behavioral_analyzer.py
 │   ├── sources/                    # 12 Threat Intelligence connectors + rate limiter / retry / cache
@@ -119,7 +119,7 @@ bt-knife/
 │   ├── rules/                      # 5,044 YARA files (5,030 loaded, 14 skipped)
 │   ├── snort_rules/                # Synced locally via `update-rules` (84,622 rules; gitignored)
 │   └── README.md                   # Short pointer to this root README
-├── bt-knife-web/                   # React 19 / TypeScript 5.8 / Vite 6 / Tailwind v4 Web UI
+├── donzark-web/                    # React 19 / TypeScript 5.8 / Vite 6 / Tailwind v4 Web UI
 ├── behavioral_engine/              # UEBA + RBA engine, multi-format parser, benchmarks & JSON results
 │   ├── parseur.py                  # Syslog/SSH/PAM, Apache, Windows/Sysmon JSON, LANL, CSV, KV + HMAC
 │   ├── baseline_engine.py          # Phase 1: per-entity Bayesian profile, pairs, Markov, CUSUM
@@ -133,7 +133,7 @@ bt-knife/
 └── docs/                           # API_AND_WEB.md, assets/hero*.png, logo, benchmarks chart
 ```
 
-> **Note on nesting:** The repository root separates the core Python/Rust package (`bt-knife/`), the React frontend (`bt-knife-web/`), the behavioral engine (`behavioral_engine/`), and documentation (`docs/`). All `python` and `cargo` commands run inside `bt-knife/`. Downloaded Snort packs under `bt-knife/snort_rules/*/` and heavy benchmark datasets under `behavioral_engine/data/` are excluded via `.gitignore`.
+> **Note on structure:** The repository root separates the core Python/Rust package (`donzark/`), the React frontend (`donzark-web/`), the behavioral engine (`behavioral_engine/`), and documentation (`docs/`). All `python` and `cargo` commands run inside `donzark/`. Downloaded Snort packs under `donzark/snort_rules/*/` and heavy benchmark datasets under `behavioral_engine/data/` are excluded via `.gitignore`.
 
 ---
 
@@ -141,7 +141,7 @@ bt-knife/
 
 ### Prerequisites
 - **Python 3.10+** (CI matrix tests 3.10, 3.11, and 3.12; local development also validated on 3.14)
-- **Node.js 18+ & npm** (for `bt-knife-web`)
+- **Node.js 18+ & npm** (for `donzark-web`)
 - **Rust toolchain (`cargo`)** *(optional — needed only to compile the native PyO3 crates)*
 - **Windows:** install Microsoft C++ Build Tools before compiling Rust crates or `yara-python`. Optional dependencies (`scapy`, `yara-python`, `pefile`, `pymupdf`, `oletools`, `python-magic`, `ssdeep`) can be installed via `pip install -e ".[full]"`.
 
@@ -150,7 +150,7 @@ bt-knife/
 **macOS / Linux:**
 
 ```bash
-cd bt-knife
+cd donzark
 PY="${VIRTUAL_ENV:-$PWD/.venv}/bin/python"
 RUSTFLAGS="$( [ "$(uname)" = "Darwin" ] && echo '-C link-arg=-undefined -C link-arg=dynamic_lookup' || true )" \
   PYO3_PYTHON="$PY" cargo build --release -p sigma_rs
@@ -165,7 +165,7 @@ cp "target/release/libsigma_rs.$LIB_EXT" "$SP/sigma_rs/sigma_rs$EXT"
 **Windows (PowerShell) or universal alternative via `maturin`:**
 
 ```powershell
-cd bt-knife\engines\sigma_rs
+cd donzark\engines\sigma_rs
 pip install maturin
 maturin develop --release
 ```
@@ -184,7 +184,6 @@ Global options (placed before the subcommand): `-v/--verbose`, `-q/--quiet`, `-f
 | `ip` | Enrich an IPv4 address (GeoIP, ASN, DNSBL, Tor, TI) | `python main.py ip 185.143.223.1 -f html -o ip.html` |
 | `domain` | Analyze a domain (DNS, WHOIS, SPF/DKIM/DMARC, crt.sh, TI) | `python main.py domain example.com --export stix2` |
 | `hash` | Lookup MD5 / SHA-1 / SHA-256 / SHA-512 hash across TI | `python main.py hash 44d88612fea8a8f36de82e1278abb02f` |
-| `cve` | Lookup CVE details (NVD + CIRCL, CVSS, CPE/CWE) | `python main.py cve CVE-2021-44228` |
 | `file` | Static triage + hashes + entropy + YARA scan | `python main.py file sample.bin --no-upload -f json` |
 | `pcap` | Parse PCAP/PCAPNG, Snort IDS & optional TI enrichment | `python main.py pcap capture.pcap --auto-analyze` |
 | `log` | Extract IOCs (`log_analyzer_rs`) + Sigma scan (`.log`, `.evtx`) | `python main.py log /var/log/nginx/access.log` |
@@ -198,11 +197,11 @@ Global options (placed before the subcommand): `-v/--verbose`, `-q/--quiet`, `-f
 
 ### 4.2 FastAPI REST API & Behavioral Endpoints
 
-OpenAPI interactive docs: `http://127.0.0.1:8000/docs`. The local API token is generated in `bt-knife/.donzark-api.token` (`0600`).
+OpenAPI interactive docs: `http://127.0.0.1:8000/docs`. The local API token is generated in `donzark/.donzark-api.token` (`0600`).
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `POST` | `/api/v1/analyze/{ip,domain,hash,cve,bulk}` | Threat Intelligence enrichment |
+| `POST` | `/api/v1/analyze/{ip,domain,hash,bulk}` | Threat Intelligence enrichment |
 | `POST` | `/api/v1/utils/extract-iocs` | Local IOC & Base64 extraction (`utils_rs`) |
 | `POST` | `/api/v1/analyze/{file,pcap,log}` (+ `/local`) | YARA, Snort IDS, and Sigma scanning |
 | `POST` | `/api/v1/analyze/behavioral` (+ `/local`) | Per-entity UEBA + RBA + `sigma_rs` corroboration |
@@ -212,7 +211,7 @@ OpenAPI interactive docs: `http://127.0.0.1:8000/docs`. The local API token is g
 Example call:
 
 ```bash
-TOKEN="$(cat bt-knife/.donzark-api.token)"
+TOKEN="$(cat donzark/.donzark-api.token)"
 curl -s -X POST "http://127.0.0.1:8000/api/v1/analyze/behavioral" \
   -H "X-API-Key: $TOKEN" \
   -F "file=@/var/log/auth.log" \
@@ -244,7 +243,7 @@ To add a new log format, implement `_parse_<format>(self, line)` in `behavioral_
 
 ```bash
 # Verify CLI & Rust engine build
-cd bt-knife && python main.py -h && python main.py status
+cd donzark && python main.py -h && python main.py status
 cargo clippy -p sigma_rs --all-targets -- -D warnings
 cargo test -p sigma_rs --lib
 ```
@@ -305,7 +304,7 @@ cargo test -p sigma_rs --lib
 4. **Dropped per-user `IForest` from `hybrid` + `log1p` consensus fusion** (`Base + Mahalanobis + LOF + CUSUM`): CERT 3-src `AUC 0.968`, unseen `monde_v2` test seeds `300–302` **84.5% @ 0.2 FP/d**.
 5. **Multi-channel split** (Channel A endpoint vs Channel B noisy `email.csv` 2.63M rows): CERT 4-src `TPR@5%` **46.2% → 58.2%**.
 6. **Soft conformal weighting** `score × (1 - p_conf)`: resolved discrete `1/(1+n_cal)` tie-breaking collapse (`PR-AUC 0.0148 → 0.1175`, **×9.1** vs global `IForest`).
-7. **Critical `sigma_rs` fix**: `logsource` was parsed then ignored during rule compilation; fixed with strict `logsource` indexing + structured JSON field matching in `bt-knife/engines/sigma_rs/src/lib.rs`.
+7. **Critical `sigma_rs` fix**: `logsource` was parsed then ignored during rule compilation; fixed with strict `logsource` indexing + structured JSON field matching in `donzark/engines/sigma_rs/src/lib.rs`.
 
 #### C. Other Isolated Real Datasets
 
@@ -367,8 +366,8 @@ cargo test -p sigma_rs --lib
 ## 7. Roadmap
 
 - [x] **Brand identity v2:** **Donzark** wolf logo (`docs/assets/donzark-logo.png`, favicon), UEBA chameleon emblem (`docs/assets/ueba-chameleon.png`), and harmonized midnight-navy / crimson / teal hero banners.
-- [x] **Streamlined surface:** removed legacy Kill Chain (`attack_reconstructor`), email analyzer, and standalone URL analyzer; kept focused IP/domain/hash/CVE enrichment, bulk & IOC extraction, file/PCAP/log scanning, and behavioral UEBA/RBA.
-- [ ] **Repository flattening (v2):** rename GitHub repo / Python package to `donzark` and remove `bt-knife/bt-knife/` nesting (`core/`, `web/`, `behavioral_engine/`).
+- [x] **Streamlined surface:** removed legacy Kill Chain (`attack_reconstructor`), email analyzer, standalone URL analyzer, and CVE lookup; kept focused IP/domain/hash enrichment, bulk & IOC extraction, file/PCAP/log scanning, and behavioral UEBA/RBA.
+- [x] **Directory renaming:** renamed `bt-knife/` → `donzark/` and `bt-knife-web/` → `donzark-web/`.
 - [ ] **Refresh `docs/dashboard.png`** showing the live **Behavioral (UEBA)** sidebar route.
 - [ ] **Behavioral engine:** multi-hop entity graph (`user ↔ host ↔ src_ip`), hourly detection window, optional `http.csv` channel.
 - [ ] **Fix Snort alert keys** in `PcapPage.tsx` and `core/reporter.py`.

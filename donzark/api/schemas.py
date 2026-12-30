@@ -61,18 +61,6 @@ class HashAnalyzeRequest(AnalysisOptions):
         return val
 
 
-class CveAnalyzeRequest(AnalysisOptions):
-    cve_id: str = Field(..., min_length=9, max_length=32, description="Identifiant CVE (ex: CVE-2021-44228)")
-
-    @field_validator("cve_id")
-    @classmethod
-    def validate_cve(cls, v: str) -> str:
-        val = v.strip().upper()
-        if not re.match(r"^CVE-\d{4}-\d{4,}$", val):
-            raise ValueError(f"Format CVE invalide : '{val}' (attendu CVE-YYYY-NNNNN)")
-        return val
-
-
 class BulkAnalyzeRequest(AnalysisOptions):
     iocs: list[str] = Field(..., min_length=1, max_length=100, description="Liste d'IOCs (IP, URL, domaine, hash)")
     max_iocs: int = Field(default=50, ge=1, le=100, description="Nombre maximum d'IOCs traités")
