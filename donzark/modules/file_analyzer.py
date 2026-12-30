@@ -24,7 +24,7 @@ from typing import Optional
 
 from config import settings
 from core.logger import log
-from core.utils import hash_file, byte_entropy, extract_iocs, shannon_entropy
+from core.utils import VERSION, hash_file, byte_entropy, extract_iocs, shannon_entropy
 from sources import get_enabled_sources
 from sources.base_source import SourceResult
 
@@ -670,7 +670,7 @@ async def analyze_file(
     result = {
         "meta": {
             "tool": "donzark",
-            "version": "1.0.0",
+            "version": VERSION,
             "scan_date": datetime.now(timezone.utc).isoformat(),
         },
         "target": {

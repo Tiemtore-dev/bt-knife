@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
 """
-main.py — Point d'entrée CLI de Donzark (ex bt-knife / Blue Team Knife).
+main.py — Point d'entrée CLI de Donzark.
 ═══════════════════════════════════════════════════════════
 CLI défensif pour l'analyse de menaces.
 
 Usage :
-  python main.py url https://suspect.site
-  python main.py file malware.exe
-  python main.py ip 185.143.223.1
-  python main.py domain evil.com
-  python main.py hash <sha256>
-  python main.py pcap capture.pcap --auto-analyze
-  python main.py log access.log
-  python main.py watch targets.txt --interval 3600
+  donzark --offline file sample.bin
+  donzark pcap capture.pcap --auto-analyze
+  donzark log access.log
+  donzark watch targets.txt --interval 3600
 """
 
 import argparse
@@ -42,7 +38,7 @@ BANNER = r"""
     ██████╔╝╚██████╔╝██║ ╚████║███████╗██║  ██║██║  ██║██║  ██╗
     ╚═════╝  ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝
 [/bold bright_white][bold red]    ────────────────────────────────────────────────────────────[/bold red]
-[dim]    Donzark (ex bt-knife) — Blue Team SOC Platform v{version}[/dim]
+[dim]    Donzark — Blue Team SOC Platform v{version}[/dim]
 """
 
 
@@ -207,12 +203,12 @@ def build_parser() -> argparse.ArgumentParser:
     """Construit le parser CLI."""
     parser = argparse.ArgumentParser(
         prog="donzark",
-        description="Donzark (ex bt-knife) — Plateforme CLI Blue Team SOC & détection hybride",
+        description="Donzark — Plateforme CLI Blue Team SOC & détection hybride",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Exemples d'utilisation :
   [Analyse de fichiers et réseau]
-  donzark file malware.exe --format json     # Analyser un fichier (YARA, SSDeep, PE, OLE)
+  donzark --format json file sample.bin      # Analyser un fichier (YARA, SSDeep, PE, OLE)
   donzark pcap capture.pcap --auto-analyze   # Analyser un PCAP et enrichir les IOCs extraits
   donzark log /var/log/nginx/access.log      # Analyser des logs avec Sigma + enrichissement TI
 

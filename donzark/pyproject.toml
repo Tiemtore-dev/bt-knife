@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "donzark"
 version = "2.0.0"
-description = "Donzark (ex bt-knife) — Local-first Blue Team SOC Platform (TI, YARA, Snort, Sigma, UEBA/RBA)"
+description = "Donzark — Local-first Blue Team SOC Platform (TI, YARA, Snort, Sigma, UEBA/RBA)"
 readme = "README.md"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
     {name = "Donzark Team"},
@@ -59,8 +60,6 @@ dev = [
 [project.scripts]
 donzark = "main:main"
 donzark-api = "api.app:run_cli"
-bt-knife = "main:main"
-bt-knife-api = "api.app:run_cli"
 
 [project.urls]
 Homepage = "https://github.com/Tiemtore-dev/donzark"
@@ -75,5 +74,5 @@ asyncio_mode = "auto"
 py-modules = ["main", "config"]
 
 [tool.setuptools.packages.find]
-include = ["api*", "core*", "modules*", "sources*"]
+include = ["api*", "core*", "modules*", "scripts", "sources*"]
 exclude = ["tests*", "demo*", "sigma_rules*", "snort_rules*", "rules*", "templates*", "ml*"]

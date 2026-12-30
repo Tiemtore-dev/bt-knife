@@ -1,4 +1,4 @@
-"""CLI opérationnelle unifiée pour le moteur comportemental (bt-knife).
+"""CLI opérationnelle pour le moteur comportemental de Donzark.
 
 Exemples :
   # Baseline par utilisateur/machine (Phase 1)
@@ -51,7 +51,7 @@ def _load_sigma_hits(path: str | None) -> list[dict]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Moteur comportemental par utilisateur/machine (bt-knife)")
+    ap = argparse.ArgumentParser(description="Donzark — Moteur comportemental par utilisateur et par machine")
     ap.add_argument("logs", nargs="+", help="Fichiers de journaux (syslog, SSH, Apache, Windows JSON, LANL, CSV, KV)")
     ap.add_argument("--mode", choices=("baseline", "ml"), default="baseline", help="Phase 1 (baseline) ou Phase 2 (ML par entité)")
     ap.add_argument("--ml-method", choices=("mahalanobis", "iforest", "lof", "ocsvm", "hybrid"), default="mahalanobis")

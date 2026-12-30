@@ -1,0 +1,42 @@
+# Vérifications de livraison du 30 décembre 2026
+
+Révision de départ `103f34d653d6f1620f8c733a4fd95c242f6e0dd6`, sur macOS arm64 avec Node 22.14.0, Vite 6.4.6 et Python 3.14.8.
+
+| ID | Exigence | Preuve | Statut |
+| --- | --- | --- | --- |
+| REQ-001 | Compiler le front-end avant le redémarrage | `npm run build` a compilé TypeScript et produit `donzark-web/dist`, code de sortie 0. Le premier lancement de Vite a été arrêté avant ce build. | VERIFIED |
+| REQ-002 | Relancer le front-end | `npm run dev -- --strictPort` après le build. HTTP 200 et ouverture de la page UEBA dans Brave à `127.0.0.1:5173`. Même parcours sur le build servi par FastAPI à `127.0.0.1:8000`. | VERIFIED |
+| REQ-003 | Comparer le README GitHub au projet et corriger les écarts | Le blob GitHub `7fd1c3253461c8bad5024aeabc55e2f65d379828` était identique au README local avant modification. `git ls-remote --tags origin` a retourné `v1.0.0`. Les liens relatifs et ancres des deux README, le workflow CI et les méthodes NetMon et Watch dans `/openapi.json` ont été vérifiés. La CLI a accepté `-f json` avant `file` et a analysé hors ligne un fichier synthétique avec `--no-upload`. | VERIFIED |
+| REQ-004 | Remplacer la capture du README | Image `docs/dashboard.png` de 1440 × 900, produite avec Playwright 1.57 sur Vite après le préchargement local. Les deux README pointent vers cette image. Inspection visuelle du menu UEBA et comparaison de l’image installée avec la capture. | VERIFIED |
+| REQ-005 | Adopter une licence qui réserve l’usage commercial | Texte PolyForm Noncommercial 1.0.0 comparé à la source officielle. `uv build` a produit une archive source et un wheel avec le texte attendu. Le wheel déclare `License-Expression: PolyForm-Noncommercial-1.0.0`. Les README mentionnent les droits déjà accordés sous MIT et les licences des composants tiers. | VERIFIED |
+
+## Sources et décisions
+
+- Le build Vite précède le serveur. Dans le démarrage rapide, `&&` conditionne le lancement de FastAPI à la réussite du build, et le sous-shell préserve le répertoire courant. L’ordre des options CLI suit la déclaration des sous-commandes dans `main.py`. [CLI Vite 6](https://v6.vite.dev/guide/cli), [manuel Bash](https://www.gnu.org/software/bash/manual/bash.pdf), [référence argparse](https://docs.python.org/3.14/library/argparse.html#sub-commands)
+- La capture utilise les actifs relatifs du dépôt. Playwright attend le tableau de bord et vérifie que l’historique est vide avant la capture. [README GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes), [captures Playwright](https://playwright.dev/docs/screenshots)
+- PolyForm réserve les usages commerciaux aux conditions de la licence. Le paquet Python utilise l’identifiant SPDX et embarque la copie locale du texte, avec un minimum setuptools compatible PEP 639. Le build a utilisé setuptools 84.2.1. [PolyForm 1.0.0](https://github.com/polyformproject/polyform-licenses/blob/1.0.0/PolyForm-Noncommercial-1.0.0.md), [SPDX](https://spdx.org/licenses/PolyForm-Noncommercial-1.0.0.html), [PEP 639](https://peps.python.org/pep-0639/), [historique setuptools](https://setuptools.pypa.io/en/stable/history.html#v77-0-3)
+
+## Seconde passe de sécurité
+
+| ID | Élément examiné | Résultat |
+| --- | --- | --- |
+| SEC-001 | Capture du tableau de bord et données locales | Serveurs liés à `127.0.0.1`. Historique vide vérifié avant la capture. Les libellés des sources affichent leur disponibilité. Inspection visuelle et contrôle PNG sans métadonnées textuelles ou EXIF. |
+| SEC-002 | Fichiers distribués | Contrôle des deux archives Python. Aucun `.env` ni fichier `.token` dans les archives. Le texte de licence embarqué est identique à celui de la racine. |
+
+Aucun constat confirmé dans le périmètre examiné. La comparaison GitHub a été effectuée en lecture seule. Les corrections sont présentes dans le dépôt local.
+
+## Retrait de la feuille de route, commandes Donzark et publication
+
+- Le paquet Python installe les commandes déclarées dans `[project.scripts]`. Les aides utilisent les noms définis par `argparse`. Les exemples de la documentation suivent les commandes installées. [Spécification PyPA](https://packaging.python.org/en/latest/specifications/entry-points/#use-for-scripts), [argparse](https://docs.python.org/3.14/library/argparse.html#prog)
+- Les commandes de compilation installent les extensions Rust dans l’environnement virtuel actif. [Documentation Maturin](https://www.maturin.rs/local_development.html)
+- La publication vise `origin/main` via un push standard, suivi d’une vérification des fichiers publiés. [Documentation GitHub](https://docs.github.com/en/get-started/using-git/pushing-commits-to-a-remote-repository)
+
+| ID | Exigence | Preuve locale | Statut |
+| --- | --- | --- | --- |
+| REQ-006 | Retirer la feuille de route des deux README | Sections, entrées du sommaire et dernière référence supprimées. Les liens relatifs et ancres de `README.md`, `README.fr.md` et `donzark/README.md` ont été vérifiés. | VERIFIED |
+| REQ-007 | Installer et utiliser les noms Donzark | Le wheel déclare exclusivement `donzark` et `donzark-api`. Les deux commandes et leurs aides fonctionnent dans un venv propre. Le rapport JSON d’un fichier synthétique analysé hors ligne indique `donzark` et `2.0.0`. L’import de `scripts.update_rules` a été vérifié depuis l’extérieur du dépôt. | VERIFIED |
+| REQ-008 | Documenter la compilation chez l’utilisateur | Les six extensions utilisées ont été compilées et importées dans un venv Python 3.14.8 sur macOS arm64 avec `maturin develop --release --locked`. `yara-python` 4.5.4 a chargé ses règles dans une analyse locale. `npm run build` a réussi avec Vite 6.4.6. L’alias `donzark-api` a servi ce build et répondu à `/api/v1/health`. Les extraits Bash et PowerShell ont été contrôlés syntaxiquement. | VERIFIED |
+
+Le test du module Rust YARA facultatif, qui ne fait pas partie du parcours d’analyse actuel, a compilé le module puis rencontré une erreur d’alignement Mach-O au chargement sur macOS. La procédure d’installation utilise `yara-python` et les six extensions importées par la CLI et l’API. Les commandes PowerShell ont été vérifiées syntaxiquement sur macOS. La compilation a été exécutée sur macOS arm64.
+
+La seconde passe a vérifié les modules installés, les deux points d’entrée, les fichiers de licence et la cohérence des commandes documentées. Le test de l’API a utilisé exclusivement l’interface locale et l’analyse a utilisé un fichier synthétique en mode hors ligne. Le paquet et les fichiers préparés pour le push ont été contrôlés pour exclure la configuration locale, les jetons et les binaires compilés. Aucun constat confirmé dans le périmètre examiné après correction de l’empaquetage du module `scripts`.

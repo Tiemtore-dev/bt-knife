@@ -20,7 +20,7 @@ import aiohttp
 
 from config import settings
 from core.logger import log
-from core.utils import is_valid_domain
+from core.utils import VERSION, is_valid_domain
 from sources import get_enabled_sources
 from sources.base_source import SourceResult
 
@@ -272,7 +272,7 @@ async def analyze_domain(domain: str, timeout: int = 10) -> dict:
     result = {
         "meta": {
             "tool": "donzark",
-            "version": "1.0.0",
+            "version": VERSION,
             "scan_date": datetime.now(timezone.utc).isoformat(),
         },
         "target": {

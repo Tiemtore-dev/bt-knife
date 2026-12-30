@@ -1,5 +1,5 @@
 """
-api/app.py — Application FastAPI principale pour bt-knife.
+api/app.py — Application FastAPI principale de Donzark.
 ═══════════════════════════════════════════════════════════
 Expose l'API REST v1 (/api/v1/*), la documentation OpenAPI (/docs)
 et sert l'interface Web React compilée (donzark-web/dist) lorsque présente.
@@ -41,7 +41,7 @@ def create_app(
     history_db_path: Optional[Path] = None,
     frontend_dist: Optional[Path] = None,
 ) -> FastAPI:
-    """Construit et configure l'instance FastAPI de bt-knife."""
+    """Construit et configure l'instance FastAPI de Donzark."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -68,8 +68,8 @@ def create_app(
     application = FastAPI(
         title="Donzark API",
         description=(
-            "API REST Donzark (ex bt-knife) — Threat Intelligence (12 sources), "
-            "YARA, Sigma (3 684 règles), Snort/Suricata IDS, PCAP, ML LightGBM, "
+            "API REST Donzark — Threat Intelligence (12 sources), "
+            "YARA, Sigma, Snort/Suricata IDS, PCAP, ML LightGBM, "
             "UEBA/RBA comportemental, "
             "NetMon, Watch Mode et Exports STIX 2.1 / MISP / CSV / HTML."
         ),
@@ -182,7 +182,7 @@ def run_server(
     reload: bool = False,
     preload: bool = True,
 ) -> None:
-    """Lance le serveur HTTP Uvicorn pour l'API bt-knife."""
+    """Lance le serveur HTTP Uvicorn pour l'API Donzark."""
     if not preload:
         os.environ["BT_KNIFE_NO_PRELOAD"] = "1"
     from api.security import TOKEN_FILE_PATH
@@ -202,10 +202,10 @@ def run_server(
 
 
 def run_cli() -> None:
-    """Point d'entrée console `bt-knife-api`."""
+    """Point d'entrée console `donzark-api`."""
     import argparse
 
-    parser = argparse.ArgumentParser(prog="donzark-api", description="Serveur API REST + Web UI de Donzark (ex bt-knife)")
+    parser = argparse.ArgumentParser(prog="donzark-api", description="Serveur API REST et interface Web de Donzark")
     parser.add_argument("--host", default="127.0.0.1", help="Adresse d'écoute (défaut: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8000, help="Port d'écoute (défaut: 8000)")
     parser.add_argument("--reload", action="store_true", help="Rechargement auto (dev)")

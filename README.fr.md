@@ -6,11 +6,11 @@
 
 **Plateforme Blue Team SOC locale — Threat Intelligence · YARA · Snort/Suricata · Sigma · UEBA / RBA**
 
-[![Release](https://img.shields.io/badge/release-v2.0.0-EF4444.svg)](https://github.com/Tiemtore-dev/donzark/releases)
+[![Version de développement](https://img.shields.io/badge/d%C3%A9veloppement-v2.0.0-EF4444.svg)](https://github.com/Tiemtore-dev/donzark/tree/main)
 [![CI](https://github.com/Tiemtore-dev/donzark/actions/workflows/ci.yml/badge.svg)](https://github.com/Tiemtore-dev/donzark/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.10--3.12%2B-3776AB.svg)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-8%20crates%20%287%20PyO3%29-DEA584.svg)](#2-architecture)
-[![License: MIT](https://img.shields.io/badge/License-MIT-2DD4BF.svg)](LICENSE)
+[![PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/Licence-PolyForm%20Noncommercial%201.0.0-2DD4BF.svg)](LICENSE)
 [![Sigma Rules](https://img.shields.io/badge/Sigma-4%2C947%20règles-7C3AED.svg)](#1-capacités-de-la-plateforme)
 [![YARA Rules](https://img.shields.io/badge/YARA-5%2C030%20règles-6366F1.svg)](#1-capacités-de-la-plateforme)
 [![Snort Rules](https://img.shields.io/badge/Snort%20IDS-84%2C622%20règles-E11D48.svg)](#1-capacités-de-la-plateforme)
@@ -19,7 +19,7 @@
 
 *Plateforme SOC locale d’investigation et de détection réunissant **12 sources Threat Intelligence**, **YARA**, **Snort/Suricata IDS**, l’**export STIX 2.1/MISP**, **7 moteurs natifs Rust PyO3** (+ crate partagée `log_common`) et un **moteur comportemental UEBA + RBA strictement par entité** couplé à des règles Sigma structurées — accessible en CLI, API REST FastAPI et interface Web React/TypeScript.*
 
-> **Note sur le nom :** *Donzark v2.0.0 (anciennement **`bt-knife`***)* — l’API retourne `"tool": "donzark"`, les variables `DONZARK_*` sont prioritaires (repli `BT_KNIFE_*` conservé) et les chemins techniques restent compatibles.
+La commande `donzark` donne accès aux outils d’analyse. `donzark-api` lance l’API et l’interface Web.
 
 </div>
 
@@ -34,9 +34,8 @@
 - [4. Utilisation (CLI, API REST & UEBA autonome)](#4-utilisation-cli-api-rest--ueba-autonome)
 - [5. Moteur comportemental & benchmarks vérifiés](#5-moteur-comportemental--benchmarks-vérifiés)
 - [6. Sécurité & limites honnêtes](#6-sécurité--limites-honnêtes)
-- [7. Feuille de route](#7-feuille-de-route)
-- [8. Contribution, avertissement légal & licence](#8-contribution-avertissement-légal--licence)
-- [9. Références](#9-références)
+- [7. Contribution, avertissement légal & licence](#7-contribution-avertissement-légal--licence)
+- [8. Références](#8-références)
 
 ---
 
@@ -44,20 +43,16 @@
 
 ```bash
 git clone https://github.com/Tiemtore-dev/donzark.git && cd donzark/donzark
-pip install -e ".[full]" && cp .env.example .env
-python main.py update-rules                    # Synchroniser Sigma, YARA et Snort/Suricata
-python main.py status                          # Vérifier les clés TI, moteurs & cache
-python main.py log /var/log/nginx/access.log   # Premier scan local : Sigma + extraction IOCs
 ```
 
-Pour lancer **l’interface Web complète + l’API REST FastAPI** (`http://127.0.0.1:8000/`) :
+Suivez les [étapes de compilation locale](#3-installation--compilation-multi-os), puis exécutez ces commandes depuis `donzark/`, avec l’environnement virtuel activé.
 
 ```bash
-cd ../donzark-web && npm ci && npm run build
-cd ../donzark && python main.py serve
+donzark --help
+donzark status
 ```
 
-> **Prérequis :** Python **3.10+** (validé localement sur 3.12/3.14), Node.js **18+** (pour l’UI React) et en option **Rust/Cargo + `maturin`** (pour recompiler les moteurs natifs PyO3). Compatible **macOS, Linux et Windows**.
+Copiez `.env.example` vers `.env` si vous souhaitez configurer les sources de renseignement sur les menaces. Exécutez `donzark update-rules` pour synchroniser les règles.
 
 ---
 
@@ -67,18 +62,16 @@ cd ../donzark && python main.py serve
 |---|---|---|
 | **Enrichissement IOC automatique** | Les IPs et domaines extraits automatiquement depuis les **logs, PCAP, NetMon et Watch** sont enrichis en parallèle via TI (*rate limiting*, *retry* exponentiel, cache SQLite/RAM) | 12 sources TI : VirusTotal, AbuseIPDB, OTX AlienVault, URLScan.io, ThreatFox, PhishTank, Google Safe Browsing, Hybrid Analysis, MetaDefender, MalwareBazaar, URLhaus, Shodan |
 | **Extracteur IOC local** | Extraction d’IPs, domaines, URLs, emails, hashes, clés registre, chemins Windows & Base64 depuis un texte brut (aucun appel réseau) | Moteur Rust `utils_rs` (`POST /api/v1/utils/extract-iocs`) |
-| **Fichiers & triage malware** | Analyse statique PE, PDF, Office, ZIP, entropie, empreintes, `ssdeep` | **5 030 règles YARA actives** (`yara_rs` / `yara-python`, 14 ignorées) |
+| **Fichiers & triage malware** | Analyse statique PE, PDF, Office, ZIP, entropie, empreintes, `ssdeep` | **5 030 règles YARA actives** (`yara-python`, 14 ignorées) |
 | **Réseau & IDS PCAP** | Parse PCAP/PCAPNG, conversations réseau, extraction DNS/HTTP/IOCs, enrichissement TI automatique (IPs & domaines) | **84 622 règles Snort/Suricata actives** synchronisées via `update-rules` (moteur Rust `snort_rs`) |
-| **Logs & Sigma structuré** | Extraction haute vitesse `mmap` (`log_analyzer_rs`) sur SSH/PAM, Apache/Nginx, Syslog et EVTX/JSON Windows/Sysmon | **4 947 règles Sigma chargées** (sur 5 043 fichiers YAML) avec **filtrage strict `logsource`** (moteur Rust `sigma_rs`) |
+| **Logs & Sigma structuré** | Extraction haute vitesse `mmap` (`log_analyzer_rs`) sur SSH/PAM, Apache/Nginx, Syslog et EVTX/JSON Windows/Sysmon | **4 947 règles Sigma chargées** avec **filtrage strict `logsource`** (moteur Rust `sigma_rs`) |
 | **UEBA comportemental + RBA** | Un modèle statistique/ML indépendant **par utilisateur** et **par machine** (shrinkage bayésien, paires, Markov, Mahalanobis LedoitWolf, LOF, CUSUM), pondération conforme douce & RBA cumulatif décroissant fusionné avec Sigma | `behavioral_engine/` intégré via `modules/behavioral_analyzer.py` + `POST /api/v1/analyze/behavioral` |
 | **Surveillance réseau** | Connexions TCP/UDP actives (`NetMon`), historique logins/web et alertes `Watch` continues (IPs & domaines) | `netmon_analyzer.py`, `watch_mode.py` |
 | **Export & rapports** | Partage standardisé et rapports d’analyse | **STIX 2.1, MISP, CSV, JSON, HTML** (`ioc_export_rs`, `core/reporter.py`) |
 
 ### Tableau de bord Web
 
-![Tableau de bord bt-knife](docs/dashboard.png)
-
-> *Note : capture réalisée avant l’ajout de l’entrée **Comportement (UEBA)** dans la barre latérale (désormais présente dans `donzark-web/src/App.tsx`).*
+![Tableau de bord Donzark avec le module Comportement (UEBA) dans la barre latérale](docs/dashboard.png)
 
 ---
 
@@ -97,7 +90,7 @@ flowchart LR
 
 ```text
 donzark/
-├── .github/workflows/ci.yml        # Vérification des imports, fumée CLI & intégration optionnelle
+├── .github/workflows/ci.yml        # Vérifie les imports et la CLI, puis Sigma sur les pushs vers main
 ├── donzark/                        # Cœur Python + API REST FastAPI + 8 crates Rust
 │   ├── main.py                     # Point d’entrée CLI (donzark)
 │   ├── config.py                   # Chargement configuration / .env
@@ -116,7 +109,7 @@ donzark/
 │   │                               #   behavioral_analyzer.py
 │   ├── sources/                    # 12 connecteurs Threat Intelligence + rate limiter / retry / cache
 │   ├── scripts/update_rules.py     # Synchronisation sécurisée des règles (Sigma, YARA, Snort/Suricata)
-│   ├── sigma_rules/                # 5 043 fichiers Sigma YAML (4 947 chargées avec filtre logsource)
+│   ├── sigma_rules/                # Règles de détection Sigma incluses
 │   ├── rules/                      # 5 044 fichiers YARA (5 030 chargées, 14 ignorées)
 │   ├── snort_rules/                # Synchronisées via `update-rules` (84 622 règles ; hors Git)
 │   └── README.md                   # Résumé pointant vers le README racine
@@ -134,42 +127,58 @@ donzark/
 └── docs/                           # API_AND_WEB.md, assets/hero*.png, logo, graphiques
 ```
 
-> **Note sur la structure :** la racine sépare le paquet Python/Rust (`donzark/`), le frontend React (`donzark-web/`), le moteur comportemental (`behavioral_engine/`) et la documentation (`docs/`). Toutes les commandes `python` et `cargo` s’exécutent dans `donzark/`. Les packs Snort téléchargés (`donzark/snort_rules/*/`) et les datasets lourds (`behavioral_engine/data/`) sont exclus via `.gitignore`.
+> Exécutez les commandes de la CLI principale et de Cargo dans `donzark/`, et la CLI comportementale autonome dans `behavioral_engine/`. Les packs Snort téléchargés (`donzark/snort_rules/*/`) et les jeux de données volumineux (`behavioral_engine/data/`) sont exclus via `.gitignore`.
 
 ---
 
 ## 3. Installation & compilation multi-OS
 
 ### Prérequis
-- **Python 3.10+** (CI sur 3.10, 3.11 et 3.12 ; développement local également validé sur 3.14)
-- **Node.js 18+ & npm** (pour `donzark-web`)
-- **Rust (`cargo`)** *(optionnel — requis uniquement pour recompiler les crates natives PyO3)*
-- **Windows :** installer *Microsoft C++ Build Tools* avant de compiler Rust ou `yara-python`. Dépendances optionnelles (`scapy`, `yara-python`, `pefile`, `pymupdf`, `oletools`, `python-magic`, `ssdeep`) via `pip install -e ".[full]"`.
+- **Python 3.10+** (la CI utilise Python 3.12)
+- **Rust et Cargo** pour compiler les extensions PyO3
+- **Node.js 22 LTS (à partir de 22.13) et npm** pour l’interface Web
+- **Windows.** Installez Microsoft C++ Build Tools pour compiler les extensions natives.
 
-### Recompiler `sigma_rs` (commande portable selon la version de Python)
+### Compiler depuis les sources
+
+Exécutez ces étapes depuis `donzark/`, le dossier qui contient `Cargo.toml` et `pyproject.toml`. Si un environnement Conda est actif, désactivez-le avant d’activer `.venv`.
 
 **macOS / Linux :**
 
 ```bash
-cd donzark
-PY="${VIRTUAL_ENV:-$PWD/.venv}/bin/python"
-RUSTFLAGS="$( [ "$(uname)" = "Darwin" ] && echo '-C link-arg=-undefined -C link-arg=dynamic_lookup' || true )" \
-  PYO3_PYTHON="$PY" cargo build --release -p sigma_rs
-
-SP="$("$PY" -c "import site; print(site.getsitepackages()[0])")"
-EXT="$("$PY" -c "import sysconfig; print(sysconfig.get_config_var('EXT_SUFFIX'))")"
-LIB_EXT=$( [ "$(uname)" = "Darwin" ] && echo "dylib" || echo "so" )
-mkdir -p "$SP/sigma_rs"
-cp "target/release/libsigma_rs.$LIB_EXT" "$SP/sigma_rs/sigma_rs$EXT"
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e . maturin && (
+  for engine in utils_rs cache_rs log_analyzer_rs ioc_export_rs sigma_rs snort_rs; do
+    (cd "engines/$engine" && maturin develop --release --locked) || exit 1
+  done
+)
 ```
 
-**Windows (PowerShell) ou alternative universelle via `maturin` :**
+**Windows (PowerShell) :**
 
 ```powershell
-cd donzark\engines\sigma_rs
-pip install maturin
-maturin develop --release
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e . maturin
+if ($LASTEXITCODE -eq 0) {
+  foreach ($engine in 'utils_rs', 'cache_rs', 'log_analyzer_rs', 'ioc_export_rs', 'sigma_rs', 'snort_rs') {
+    Push-Location "engines/$engine"
+    try {
+      maturin develop --release --locked
+    } finally {
+      Pop-Location
+    }
+    if ($LASTEXITCODE -ne 0) { break }
+  }
+}
 ```
+
+Pour activer l’analyse YARA, installez `yara-python` avec `python -m pip install yara-python`. Pour l’analyse PCAP et les autres dépendances de triage optionnelles, exécutez `python -m pip install -e ".[full]"`. Certains paquets comme `ssdeep` peuvent nécessiter des bibliothèques système.
+
+### Compiler et lancer l’interface Web
+
+Dans `donzark-web/`, exécutez `npm ci` puis `npm run build`. Une fois le build réussi, revenez dans `donzark/` et exécutez `donzark-api --host 127.0.0.1 --port 8000` avec l’environnement Python toujours actif. Ouvrez ensuite `http://127.0.0.1:8000/`.
 
 ---
 
@@ -181,16 +190,16 @@ Options globales (avant la sous-commande) : `-v/--verbose`, `-q/--quiet`, `-f/--
 
 | Commande | Rôle | Exemple |
 |---|---|---|
-| `status` | État des sources TI, clés API & cache | `python main.py status` |
-| `file` | Triage statique + empreintes + entropie + YARA | `python main.py file sample.bin --no-upload -f json` |
-| `pcap` | Analyser un PCAP/PCAPNG, Snort IDS & enrichissement TI auto | `python main.py pcap capture.pcap --auto-analyze` |
-| `log` | Extraction IOC (`log_analyzer_rs`) + Sigma + enrichissement TI auto | `python main.py log /var/log/nginx/access.log` |
-| `watch` | Surveillance continue d’IPs et domaines | `python main.py watch targets.txt --interval 3600` |
-| `netmon` | Connexions TCP/UDP actives, SSH & historique web | `python main.py netmon full --analyze --days 7` |
-| `update-rules` | Synchroniser les règles Sigma, YARA & Snort/Suricata | `python main.py update-rules` |
-| `serve` | Lancer l’API REST FastAPI + l’UI Web React | `python main.py serve --host 127.0.0.1 --port 8000` |
+| `status` | État des sources TI, clés API & cache | `donzark status` |
+| `file` | Triage statique + empreintes + entropie + YARA | `donzark -f json file sample.bin --no-upload` |
+| `pcap` | Analyser un PCAP/PCAPNG, Snort IDS & enrichissement TI auto | `donzark pcap capture.pcap --auto-analyze` |
+| `log` | Extraction IOC (`log_analyzer_rs`) + Sigma + enrichissement TI auto | `donzark log /var/log/nginx/access.log` |
+| `watch` | Surveillance continue d’IPs et domaines | `donzark watch targets.txt --interval 3600` |
+| `netmon` | Connexions TCP/UDP actives, SSH & historique web | `donzark netmon full --analyze --days 7` |
+| `update-rules` | Synchroniser les règles Sigma, YARA & Snort/Suricata | `donzark update-rules` |
+| `serve` | Lancer l’API REST FastAPI + l’UI Web React | `donzark serve --host 127.0.0.1 --port 8000` |
 
-> Exemple hors-ligne : `python main.py --offline log /var/log/auth.log` (aucun appel réseau sortant). Utilisez l’UI Web ou `POST /api/v1/export` pour exporter les résultats en STIX 2.1, MISP, CSV, JSON ou HTML.
+> Exemple hors-ligne : `donzark --offline log /var/log/auth.log` (aucun appel réseau sortant). Utilisez l’UI Web ou `POST /api/v1/export` pour exporter les résultats en STIX 2.1, MISP, CSV, JSON ou HTML.
 
 ### 4.2 API REST FastAPI & endpoints comportementaux
 
@@ -201,10 +210,12 @@ Documentation OpenAPI interactive : `http://127.0.0.1:8000/docs`. Le jeton local
 | `POST` | `/api/v1/utils/extract-iocs` | Extraction locale d’IOCs et Base64 (`utils_rs`) |
 | `POST` | `/api/v1/analyze/{file,pcap,log}` (+ `/local`) | Scans YARA, Snort IDS, Sigma & enrichissement TI auto |
 | `POST` | `/api/v1/analyze/behavioral` (+ `/local`) | UEBA + RBA par entité + corroboration `sigma_rs` |
-| `POST` | `/api/v1/netmon` · `GET/POST/DELETE /api/v1/watch/tasks` | Connexions actives & surveillance continue |
+| `POST` | `/api/v1/netmon` | Connexions actives et historique réseau |
+| `GET`, `POST` | `/api/v1/watch/tasks` | Lister ou créer les tâches de surveillance |
+| `DELETE` | `/api/v1/watch/tasks/{watch_id}` | Supprimer une tâche de surveillance |
 | `POST` | `/api/v1/export` | Export STIX 2.1, MISP, CSV, JSON, HTML |
 
-Exemple `curl` :
+Exemple `curl` depuis la racine du dépôt :
 
 ```bash
 TOKEN="$(cat donzark/.donzark-api.token)"
@@ -239,7 +250,7 @@ Pour ajouter un format de log inédit, ajoutez une méthode `_parse_<format>(sel
 
 ```bash
 # Vérifier la CLI et le moteur Rust sigma_rs
-cd donzark && python main.py -h && python main.py status
+cd donzark && donzark --help && donzark-api --help && donzark status
 cargo clippy -p sigma_rs --all-targets -- -D warnings
 cargo test -p sigma_rs --lib
 ```
@@ -334,7 +345,7 @@ cargo test -p sigma_rs --lib
 | **Notre `MULTI-CANAL MAX(A,B)`** | **Non supervisé / entité** | **Non** | **`0,930`** | **`PR-AUC 0,1088` · `87,5 %` Ins@10/j · explicable** |
 | **Notre Canal A (endpoint pur)** | **Non supervisé / entité** | **Non** | **`0,969`** | Sur les 322 jours `logon/device/file` |
 | Transformer Encoder *(ex. UBS, arXiv 2025/26)* | Non supervisé séq. | Oui | `~0,950` | Plus lourd ; exige de longues séquences |
-| GNN + Bi-LSTM *(litt.)* | Non supervisé graphe | Oui | `0,95–0,98` | Capte les chemins multi-sauts (roadmap) |
+| GNN + Bi-LSTM *(litt.)* | Non supervisé graphe | Oui | `0,95–0,98` | Capte les chemins multi-sauts |
 | XGBoost / CatBoost *(litt.)* | **Supervisé** | Oui | `>0,99` | Non comparable (labels requis) |
 
 </details>
@@ -359,26 +370,15 @@ cargo test -p sigma_rs --lib
 
 ---
 
-## 7. Feuille de route
-
-- [x] **Identité de marque v2 :** logo loup **Donzark** (`docs/assets/donzark-logo.png`, favicon), emblème caméléon UEBA (`docs/assets/ueba-chameleon.png`) et bannières bleu nuit / rouge / sarcelle harmonisées.
-- [x] **Surface allégée :** retrait du module Kill Chain, email, URL unitaire, CVE et enrichissement manuel IOC (`ip`/`domain`/`hash`/`bulk`) ; conservation de l’extracteur IOC local et de l’enrichissement TI automatique dans les logs, PCAP, NetMon et Watch.
-- [x] **Renommage des dossiers & dépôt :** `bt-knife/` → `donzark/`, `bt-knife-web/` → `donzark-web/` et dépôt GitHub → `Tiemtore-dev/donzark`.
-- [ ] **Capture actualisée `docs/dashboard.png`** affichant la route **Comportement (UEBA)**.
-- [ ] **Moteur comportemental :** graphe multi-sauts (`user ↔ host ↔ src_ip`), fenêtre horaire et canal `http.csv` optionnel.
-- [ ] **Alignement des clés Snort** dans `PcapPage.tsx` et `core/reporter.py`.
-
----
-
-## 8. Contribution, avertissement légal & licence
+## 7. Contribution, avertissement légal & licence
 
 - **Contribution :** les PRs et issues sont les bienvenues sur [GitHub](https://github.com/Tiemtore-dev/donzark/issues). Merci de vérifier `npm run build` et les imports/CLI avant soumission, et de ne jamais commiter de fichier `.env`, clé API ou jeu de données volumineux.
 - **Avertissement d’usage défensif :** cette plateforme est conçue exclusivement pour la **sécurité défensive autorisée, le triage SOC, la réponse à incident et la recherche académique**. N’analysez que des systèmes, journaux et captures réseau dont vous êtes propriétaire ou autorisé à inspecter.
-- **Licence :** distribué sous licence [MIT](LICENSE).
+- **Licence.** Le code propre à Donzark est sous [PolyForm Noncommercial 1.0.0](LICENSE). Tout usage commercial nécessite une autorisation distincte du titulaire des droits. Les dépendances et règles de détection tierces conservent leurs licences respectives. Les copies déjà distribuées sous MIT conservent les droits accordés par MIT.
 
 ---
 
-## 9. Références
+## 8. Références
 
 - [behavioral_engine/RAPPORT_MODELES.md](behavioral_engine/RAPPORT_MODELES.md) — tableaux complets d’ablation et journal de recherche
 - [docs/API_AND_WEB.md](docs/API_AND_WEB.md) — détail des endpoints REST et de l’interface Web

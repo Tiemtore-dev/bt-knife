@@ -28,6 +28,7 @@ from typing import Optional
 from xml.etree import ElementTree as ET
 
 from core.logger import log
+from core.utils import VERSION
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1406,7 +1407,7 @@ async def analyze_netmon(
     result = {
         "meta": {
             "tool": "donzark",
-            "version": "1.0.0",
+            "version": VERSION,
             "scan_date": datetime.now(timezone.utc).isoformat(),
             "mode": mode,
         },
