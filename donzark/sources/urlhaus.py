@@ -2,7 +2,7 @@
 sources/urlhaus.py — Source URLhaus (abuse.ch).
 ══════════════════════════════════════════════
 Capacités : URL ✅ | File ❌ | IP ❌ | Domain ✅ | Hash ❌
-Clé API : Non requise
+Clé API : Auth-Key abuse.ch
 """
 
 import time
@@ -25,7 +25,7 @@ class URLhausSource(BaseSource):
 
     @property
     def enabled(self) -> bool:
-        return self._cfg.enabled
+        return self._cfg.is_available
 
     async def check_url(self, url: str) -> SourceResult:
         """Vérifie si une URL est dans URLhaus."""

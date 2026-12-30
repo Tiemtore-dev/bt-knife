@@ -27,6 +27,8 @@ python setup_donzark.py --serve
 
 Ouvrez `http://127.0.0.1:8000` pour l’interface Web ou `http://127.0.0.1:8000/docs` pour Swagger UI. Le lancement via `donzark-api` ou `donzark serve` relance la compilation si les sources Web ont changé ou si le build manque. Si vous fournissez déjà un dossier compilé avec `BT_KNIFE_WEB_DIST`, le serveur utilise ce dossier directement.
 
+Pour l’enrichissement en ligne, [renseignez vos propres clés de fournisseurs](../README.fr.md#clés-threat-intelligence) dans `donzark/.env`. Le jeton Donzark sert à l’accès à l’API locale.
+
 Options des commandes installées `donzark-api` et `donzark serve` :
 - `--host 127.0.0.1` (défaut : loopback uniquement)
 - `--port 8000`

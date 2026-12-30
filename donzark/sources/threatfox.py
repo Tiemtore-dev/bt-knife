@@ -2,7 +2,7 @@
 sources/threatfox.py — Source ThreatFox (abuse.ch).
 ═══════════════════════════════════════════════════
 Capacités : URL ✅ | File ✅ | IP ✅ | Domain ✅ | Hash ✅
-Clé API : Non requise
+Clé API : Auth-Key abuse.ch
 """
 
 import time

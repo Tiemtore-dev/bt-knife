@@ -54,3 +54,15 @@ La seconde passe a vérifié les modules installés, les deux points d’entrée
 | REQ-012 | Exécuter le script sur les plateformes cibles | Installation et lancement vérifiés sur macOS arm64 avec Python 3.12.9, Node.js 22.14.0 et npm 10.9.2. Les branches Windows suivent les conventions `venv`, les exécutables `.exe`, le lanceur `npm.cmd` et le verrou `msvcrt`. Aucun environnement Windows ou Linux n’était disponible pour un essai natif. | UNVERIFIED |
 
 La seconde passe a contrôlé la résolution des exécutables, les arguments des sous-processus et le verrou local. Le lanceur npm Windows est invoqué avec des arguments constants ou générés par l’installateur. Les chemins de l’utilisateur sont transmis comme répertoires de travail. Les compilations concurrentes sont refusées proprement, le build est préparé dans un répertoire temporaire et le dossier précédent est préservé en cas d’échec. Les contrôles ont utilisé un dépôt jetable, des ports locaux et un cache npm local. Aucun constat de sécurité confirmé dans ce périmètre.
+
+## Installation CLI et clés Threat Intelligence
+
+- L’option `--cli-only` réutilise la même installation Python et Rust. `argparse` la rend incompatible avec `--serve`. L’exécutable du venv peut être lancé directement sur chaque système. [argparse](https://docs.python.org/3.10/library/argparse.html#mutual-exclusion), [venv](https://docs.python.org/3.10/library/venv.html#how-venvs-work)
+- Le fichier `donzark/.env` alimente les connecteurs sans écraser les variables déjà définies. Les connecteurs abuse.ch réutilisent les en-têtes d’authentification existants et leur disponibilité tient compte de la clé, conformément aux exigences de leurs API. [python-dotenv](https://bbc2.github.io/python-dotenv/#getting-started), [ThreatFox](https://threatfox.abuse.ch/api/), [URLhaus](https://urlhaus.abuse.ch/api/), [MalwareBazaar](https://bazaar.abuse.ch/api/)
+
+| ID | Exigence | Preuve | Statut |
+| --- | --- | --- | --- |
+| REQ-013 | Installer et utiliser la CLI seule | Sur macOS arm64 avec Python 3.12.9, `setup_donzark.py --cli-only` a compilé les six extensions dans une copie neuve. Le PATH de test excluait Node et npm. Aucun `node_modules`, `dist` ni état Web n’a été créé. `donzark --offline log` a produit un rapport Sigma sur un fichier synthétique. Le mode Web standard a été revérifié. | VERIFIED |
+| REQ-014 | Documenter et charger les clés propres à chaque utilisateur | Les deux README et le guide Web référencent `donzark/.env.example`. Les ancres et liens ont été vérifiés. Les clés factices ont rendu disponibles les connecteurs configurés dans `donzark status`. Les connecteurs testés sans clé étaient signalés comme désactivés. | VERIFIED |
+
+Seconde passe effectuée avec des clés factices et des fichiers jetables. La sortie de statut, le journal d’analyse et le rapport JSON ne contiennent pas les valeurs testées. `git check-ignore` confirme l’exclusion de `donzark/.env`. Aucun fournisseur externe n’a été interrogé pour la vérification et aucun constat de sécurité n’est confirmé dans le périmètre examiné.

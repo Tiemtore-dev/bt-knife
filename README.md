@@ -52,6 +52,8 @@ python setup_donzark.py --serve
 
 Open `http://127.0.0.1:8000/`. On macOS or Linux, use `python3` if that is the name of your Python command.
 
+To work entirely from a terminal, follow the [CLI-only setup](#cli-only).
+
 ---
 
 ## 1. Platform Capabilities
@@ -135,7 +137,7 @@ donzark/
 
 - **Python 3.10 or later**
 - **Rust and Cargo** to compile the native extensions
-- **Node.js 22.13 or later and npm** to build the web interface
+- **Node.js 22.13 or later and npm** for the web interface
 - **Windows.** Install Microsoft C++ Build Tools for the native extensions.
 
 ### Install from source
@@ -144,7 +146,18 @@ From the cloned repository root, `python setup_donzark.py` creates or reuses `do
 
 `python setup_donzark.py --serve` starts the server from the installed environment. With that environment activated, you can also use `donzark-api` or `donzark serve`. When started from a source checkout, both commands rebuild the web interface if the build is missing or the web sources changed. During a rebuild, npm dependencies are reinstalled if they are missing or `package-lock.json` changed.
 
-Copy `donzark/.env.example` to `donzark/.env` if you want to configure threat intelligence sources. Use `donzark update-rules` to sync the rule packs.
+### CLI only
+
+From the repository root, run `python setup_donzark.py --cli-only`. This installs Donzark and its Rust extensions without Node.js. Run the executable directly from the repository root.
+
+- **macOS and Linux** — `./donzark/.venv/bin/donzark --help`
+- **Windows (PowerShell)** — `.\donzark\.venv\Scripts\donzark.exe --help`
+
+With the virtual environment activated, use `donzark` directly. For example, `donzark --offline log path/to/file.log` scans a local file without contacting threat intelligence providers. Use `donzark update-rules` to sync the rule packs.
+
+### Threat intelligence API keys
+
+To use online enrichment, obtain **your own API keys** from the providers you want to query. Copy [donzark/.env.example](donzark/.env.example) to `donzark/.env` and fill in the corresponding fields, such as `VIRUSTOTAL_API_KEY` or `THREATFOX_API_KEY`. Leave the other fields empty and keep `.env` out of Git. Run `donzark status` to see which sources are configured.
 
 ---
 

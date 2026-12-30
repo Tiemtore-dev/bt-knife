@@ -52,6 +52,8 @@ python setup_donzark.py --serve
 
 Ouvrez ensuite `http://127.0.0.1:8000/`. Sur macOS ou Linux, utilisez `python3` si c’est le nom de votre commande Python.
 
+Pour travailler seulement en terminal, suivez l’[installation CLI](#cli-uniquement).
+
 ---
 
 ## 1. Capacités de la plateforme
@@ -135,7 +137,7 @@ donzark/
 
 - **Python 3.10 ou plus récent**
 - **Rust et Cargo** pour compiler les extensions natives
-- **Node.js 22.13 ou plus récent et npm** pour compiler l’interface Web
+- **Node.js 22.13 ou plus récent et npm**, requis pour l’interface Web
 - **Windows.** Installez Microsoft C++ Build Tools pour compiler les extensions natives.
 
 ### Installer depuis les sources
@@ -144,7 +146,18 @@ Depuis la racine clonée, `python setup_donzark.py` crée ou réutilise `donzark
 
 `python setup_donzark.py --serve` lance le serveur installé dans cet environnement. Vous pouvez aussi lancer `donzark-api` ou `donzark serve` après avoir activé le venv. Au démarrage depuis le dépôt source, les deux commandes reconstruisent l’interface si le build manque ou si les sources Web ont changé. Lors d’une reconstruction, les dépendances npm sont réinstallées si elles manquent ou si `package-lock.json` a changé.
 
-Copiez `donzark/.env.example` vers `donzark/.env` si vous souhaitez configurer les sources de renseignement sur les menaces. La commande `donzark update-rules` sert à synchroniser les règles.
+### CLI uniquement
+
+Depuis la racine du dépôt, lancez `python setup_donzark.py --cli-only`. Ce mode installe Donzark et ses extensions Rust sans Node.js. Lancez ensuite l’exécutable directement depuis la racine.
+
+- **macOS et Linux** — `./donzark/.venv/bin/donzark --help`
+- **Windows (PowerShell)** — `.\donzark\.venv\Scripts\donzark.exe --help`
+
+Dans un terminal où le venv est activé, utilisez `donzark` directement. Par exemple, `donzark --offline log chemin/vers/fichier.log` analyse un fichier local sans contacter les fournisseurs Threat Intelligence. La commande `donzark update-rules` synchronise les règles.
+
+### Clés Threat Intelligence
+
+Pour utiliser l’enrichissement en ligne, obtenez **vos propres clés API** auprès des fournisseurs que vous souhaitez interroger. Copiez [donzark/.env.example](donzark/.env.example) vers `donzark/.env` et renseignez les champs correspondants, par exemple `VIRUSTOTAL_API_KEY` ou `THREATFOX_API_KEY`. Laissez les autres champs vides et gardez `.env` hors de Git. Vérifiez les sources configurées avec `donzark status`.
 
 ---
 
