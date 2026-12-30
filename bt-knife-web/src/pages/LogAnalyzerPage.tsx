@@ -5,6 +5,278 @@ import type { GenericAnalysisResult } from "../types/btknife";
 import { ResultHeaderAndSources } from "../components/ResultHeaderAndSources";
 import { Button, ErrorAlert, RiskBadge, StatCard, TextField } from "../components/ui";
 
+type FlaggedSourceEntry = {
+  name: string;
+  verdict?: string;
+  detections?: string | null;
+  score?: number | null;
+};
+
+type CheckedSourceEntry = {
+  name: string;
+  verdict: string;
+  detections?: string | null;
+  score?: number | null;
+  error?: string | null;
+};
+
+type EnrichedIocEntry = {
+  value: string;
+  occurrences: number;
+  enriched: boolean;
+  error?: string;
+  level?: string;
+  score?: number;
+  risk_factors?: string[];
+  flagged_sources: FlaggedSourceEntry[];
+  sources: CheckedSourceEntry[];
+  sources_summary?: {
+    checked?: number;
+    flagged?: number;
+    clean?: number;
+    unknown?: number;
+    error?: number;
+  };
+};
+
+type RawAnalysisIoc = {
+  ip?: string;
+  domain?: string;
+  occurrences?: number;
+  error?: string;
+  risk?: {
+    level?: string;
+    score?: number;
+    risk_factors?: string[];
+    flagged_sources?: string[];
+    total_checked?: number;
+  };
+  flagged_sources?: FlaggedSourceEntry[];
+  sources?: CheckedSourceEntry[];
+  sources_summary?: {
+    checked?: number;
+    flagged?: number;
+    clean?: number;
+    unknown?: number;
+    error?: number;
+  };
+};
+
+function mergeAllIocs(
+  extractedTop: Array<{ value: string; occurrences: number }> | undefined,
+  analyzed: RawAnalysisIoc[] | undefined,
+  kind: "ip" | "domain",
+): EnrichedIocEntry[] {
+  const byValue = new Map<string, EnrichedIocEntry>();
+
+  for (const item of extractedTop || []) {
+    const key = kind === "domain" ? item.value.toLowerCase() : item.value;
+    byValue.set(key, {
+      value: item.value,
+      occurrences: item.occurrences,
+      enriched: false,
+      flagged_sources: [],
+      sources: [],
+    });
+  }
+
+  for (const a of analyzed || []) {
+    const rawVal = kind === "ip" ? a.ip : a.domain;
+    if (!rawVal) continue;
+    const key = kind === "domain" ? rawVal.toLowerCase() : rawVal;
+    const existing = byValue.get(key);
+
+    const detailedFlagged =
+      a.flagged_sources && a.flagged_sources.length > 0
+        ? a.flagged_sources
+        : (a.risk?.flagged_sources || []).map((name) => ({ name, verdict: "SUSPICIOUS" }));
+
+    const checkedCount =
+      a.sources_summary?.checked ??
+      a.risk?.total_checked ??
+      (a.sources
+        ? a.sources.filter((s) => !["ERROR", "NOT_SUPPORTED", "UNKNOWN"].includes(String(s.verdict).toUpperCase())).length
+        : undefined);
+
+    const flaggedCount = detailedFlagged.length;
+    const computedLevel = a.error
+      ? "ERROR"
+      : flaggedCount === 0 && typeof a.risk?.level === "string" && a.risk.level === "SUSPICIOUS" && checkedCount !== undefined && checkedCount >= 0
+        ? checkedCount === 0
+          ? "UNKNOWN"
+          : "CLEAN"
+        : a.risk?.level || (checkedCount === 0 ? "UNKNOWN" : "CLEAN");
+
+    byValue.set(key, {
+      value: rawVal,
+      occurrences: a.occurrences ?? existing?.occurrences ?? 0,
+      enriched: true,
+      error: a.error,
+      level: computedLevel,
+      score: a.risk?.score,
+      risk_factors: a.risk?.risk_factors || [],
+      flagged_sources: detailedFlagged,
+      sources: a.sources || [],
+      sources_summary: a.sources_summary ?? (checkedCount !== undefined ? { checked: checkedCount, flagged: flaggedCount } : undefined),
+    });
+  }
+
+  return Array.from(byValue.values()).sort((x, y) => y.occurrences - x.occurrences);
+}
+
+function IocEnrichmentTable({
+  title,
+  columnLabel,
+  entries,
+}: {
+  title: string;
+  columnLabel: string;
+  entries: EnrichedIocEntry[];
+}) {
+  const [verdictFilter, setVerdictFilter] = useState<"ALL" | "FLAGGED" | "CLEAN" | "UNVERIFIED">("ALL");
+
+  const enrichedCount = entries.filter((e) => e.enriched).length;
+  const flaggedCount = entries.filter(
+    (e) => e.flagged_sources.length > 0 || ["MALICIOUS", "HIGH_RISK", "SUSPICIOUS"].includes((e.level || "").toUpperCase()),
+  ).length;
+
+  const filtered = entries.filter((e) => {
+    const lvl = (e.level || "").toUpperCase();
+    const isFlagged = e.flagged_sources.length > 0 || ["MALICIOUS", "HIGH_RISK", "SUSPICIOUS"].includes(lvl);
+    if (verdictFilter === "FLAGGED") return isFlagged;
+    if (verdictFilter === "CLEAN") return e.enriched && !isFlagged && lvl === "CLEAN";
+    if (verdictFilter === "UNVERIFIED") return !e.enriched || lvl === "UNKNOWN" || lvl === "ERROR";
+    return true;
+  });
+
+  return (
+    <div className="card stack">
+      <div className="split" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
+        <div className="cluster" style={{ gap: "0.5rem" }}>
+          <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
+            {title} ({entries.length})
+          </h3>
+          <span className="badge tabular-nums">{enrichedCount} vérifiés</span>
+          {flaggedCount > 0 && (
+            <span className="badge tabular-nums" data-tone="warning">
+              {flaggedCount} signalés
+            </span>
+          )}
+        </div>
+        <label className="cluster" style={{ fontSize: "var(--text-xs)", gap: "0.4rem" }}>
+          <span>Filtre :</span>
+          <select
+            className="select"
+            value={verdictFilter}
+            onChange={(e) => setVerdictFilter(e.target.value as "ALL" | "FLAGGED" | "CLEAN" | "UNVERIFIED")}
+            style={{ inlineSize: "auto", minBlockSize: "var(--control-sm)" }}
+          >
+            <option value="ALL">Tous ({entries.length})</option>
+            <option value="FLAGGED">Signalés ({flaggedCount})</option>
+            <option value="CLEAN">Clean</option>
+            <option value="UNVERIFIED">Unknown / Non vérifiés</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{columnLabel}</th>
+              <th scope="col">Occ.</th>
+              <th scope="col">Verdict</th>
+              <th scope="col">Sources ayant signalé</th>
+              <th scope="col">Détail vérifications</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={5} style={{ color: "var(--color-fg-muted)", fontSize: "var(--text-sm)" }}>
+                  Aucun élément pour ce filtre.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((item) => {
+                const checkedCount = item.sources_summary?.checked;
+                const cleanCount = item.sources_summary?.clean;
+                const errCount = item.sources_summary?.error;
+                return (
+                  <tr key={item.value}>
+                    <td className="mono" style={{ wordBreak: "break-all" }}>{item.value}</td>
+                    <td className="tabular-nums">{item.occurrences}</td>
+                    <td>
+                      {item.enriched ? (
+                        <RiskBadge level={item.level} />
+                      ) : (
+                        <span className="badge">NON VÉRIFIÉ</span>
+                      )}
+                    </td>
+                    <td style={{ fontSize: "var(--text-xs)" }}>
+                      {item.error ? (
+                        <span style={{ color: "var(--color-danger)" }}>{item.error}</span>
+                      ) : item.flagged_sources.length > 0 ? (
+                        <div className="cluster" style={{ gap: "0.35rem", flexWrap: "wrap" }}>
+                          {item.flagged_sources.map((src, idx) => (
+                            <span
+                              key={`${src.name}-${idx}`}
+                              className="badge"
+                              data-tone={String(src.verdict).toUpperCase() === "MALICIOUS" ? "danger" : "warning"}
+                              title={src.detections || src.verdict}
+                            >
+                              <strong>{src.name}</strong>
+                              {src.detections ? ` · ${src.detections}` : ""}
+                            </span>
+                          ))}
+                        </div>
+                      ) : item.enriched ? (
+                        <span style={{ color: "var(--color-fg-muted)" }}>
+                          Aucune source{typeof checkedCount === "number" ? ` (${checkedCount} vérifiées)` : ""}
+                        </span>
+                      ) : (
+                        <span style={{ color: "var(--color-fg-muted)" }}>—</span>
+                      )}
+                    </td>
+                    <td style={{ fontSize: "var(--text-xs)" }}>
+                      {item.sources.length > 0 ? (
+                        <details>
+                          <summary style={{ cursor: "pointer", color: "var(--color-fg-muted)", whiteSpace: "nowrap" }}>
+                            {item.sources.length} sources
+                            {typeof cleanCount === "number" ? ` · ${cleanCount} clean` : ""}
+                            {typeof errCount === "number" && errCount > 0 ? ` · ${errCount} err.` : ""}
+                          </summary>
+                          <div className="stack" style={{ gap: "0.25rem", marginTop: "0.35rem" }}>
+                            {item.sources.map((s, idx) => (
+                              <div key={`${s.name}-${idx}`} className="cluster" style={{ gap: "0.35rem" }}>
+                                <span style={{ fontWeight: 500 }}>{s.name}</span>
+                                <RiskBadge level={s.verdict} />
+                                <span className="mono" style={{ color: "var(--color-fg-muted)" }}>
+                                  {s.error ? s.error : s.detections || "—"}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </details>
+                      ) : item.risk_factors && item.risk_factors.length > 0 ? (
+                        <span style={{ color: "var(--color-fg-muted)" }}>
+                          {item.risk_factors.join(" · ")}
+                        </span>
+                      ) : (
+                        <span style={{ color: "var(--color-fg-muted)" }}>—</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function LogAnalyzerPage({
   globalOffline,
   onStatusMessage,
@@ -70,15 +342,29 @@ export function LogAnalyzerPage({
     }
   };
 
-  const logStats = (result?.log_stats || {}) as { total_lines?: number; file_size?: number };
+  const logStats = (result?.log_stats || {}) as {
+    total_lines?: number;
+    data_lines?: number;
+    event_count?: number;
+    corrupt_records?: number;
+    truncated?: boolean;
+    file_size?: number;
+    format?: string;
+    top_event_ids?: Array<{ event_id: string; count: number }>;
+    channels?: Array<{ channel: string; count: number }>;
+  };
   const extracted = (result?.extracted_iocs || {}) as Record<
     string,
     { count?: number; top?: Array<{ value: string; occurrences: number }> } & Record<string, unknown>
   >;
   const sigma = (result?.sigma || {}) as {
+    error?: string;
     rules_loaded?: number;
     lines_scanned?: number;
     total_matches?: number;
+    source_format?: string;
+    corrupt_records?: number;
+    truncated?: boolean;
     scan_duration_ms?: number;
     alerts?: Array<{
       rule: string;
@@ -91,9 +377,12 @@ export function LogAnalyzerPage({
     }>;
   };
   const analysis = (result?.analysis || {}) as {
-    ips?: Array<{ ip: string; occurrences: number; risk?: { level?: string; score?: number } }>;
-    domains?: Array<{ domain: string; occurrences: number; risk?: { level?: string; score?: number } }>;
+    ips?: RawAnalysisIoc[];
+    domains?: RawAnalysisIoc[];
   };
+  const allIps = mergeAllIocs(extracted.ips?.top, analysis.ips, "ip");
+  const privateIps = extracted.private_ips?.top || [];
+  const allDomains = mergeAllIocs(extracted.domains?.top, analysis.domains, "domain");
 
   return (
     <div className="stack-lg">
@@ -102,7 +391,7 @@ export function LogAnalyzerPage({
           Analyse de logs &amp; Règles Sigma
         </h1>
         <p style={{ margin: 0, color: "var(--color-fg-muted)", fontSize: "var(--text-sm)" }}>
-          Extraction haute vitesse Rust (`log_analyzer_rs` mmap), détection SigmaHQ (3 564+ règles via `sigma_rs`) et enrichissement TI des IOCs.
+          Extraction haute vitesse Rust (`log_analyzer_rs` mmap), détection SigmaHQ (3 684 règles via `sigma_rs`) et enrichissement TI des IOCs.
         </p>
       </div>
 
@@ -133,7 +422,7 @@ export function LogAnalyzerPage({
         {sourceMode === "upload" ? (
           <div className="field">
             <label className="field-label" htmlFor="log-upload-input">
-              Fichier de log (.log, .txt, .json, syslog...)
+              Fichier de log (.log, .evtx, .txt, .json, IIS W3C, syslog...)
             </label>
             <input
               id="log-upload-input"
@@ -145,7 +434,7 @@ export function LogAnalyzerPage({
         ) : (
           <TextField
             label="Chemin local du fichier de log"
-            placeholder="/Users/.../demo/sample_access.log"
+            placeholder="/var/log/nginx/access.log"
             value={localPath}
             onChange={(e) => setLocalPath(e.target.value)}
           />
@@ -187,16 +476,62 @@ export function LogAnalyzerPage({
           <ResultHeaderAndSources result={result} onStatusMessage={onStatusMessage} />
 
           <div className="auto-grid">
-            <StatCard label="Lignes totales" value={logStats.total_lines ?? sigma.lines_scanned ?? 0} />
-            <StatCard label="IPs uniques" value={extracted.ips?.count ?? 0} />
+            <StatCard
+              label={logStats.format === "evtx" ? "Événements EVTX" : "Lignes totales"}
+              value={logStats.event_count ?? logStats.total_lines ?? sigma.lines_scanned ?? 0}
+              hint={
+                logStats.format
+                  ? `Format : ${logStats.format.toUpperCase()}${
+                      logStats.corrupt_records ? ` · ${logStats.corrupt_records} corrompus` : ""
+                    }${logStats.truncated ? " · tronqué" : ""}`
+                  : undefined
+              }
+            />
+            <StatCard
+              label="IPs publiques / internes"
+              value={`${extracted.ips?.count ?? 0} / ${extracted.private_ips?.count ?? 0}`}
+              hint="Seules les IPs publiques sont enrichies via TI"
+            />
             <StatCard label="URLs / Domaines" value={`${extracted.urls?.count ?? 0} / ${extracted.domains?.count ?? 0}`} />
             <StatCard
               label="Alertes Sigma"
-              value={sigma.total_matches ?? 0}
-              hint={`${sigma.rules_loaded ?? 0} règles · ${sigma.scan_duration_ms ?? 0} ms`}
+              value={sigma.error ? "Erreur" : sigma.total_matches ?? 0}
+              hint={
+                sigma.error
+                  ? "Échec du scan Sigma"
+                  : `${sigma.rules_loaded ?? 0} règles · ${sigma.scan_duration_ms ?? 0} ms`
+              }
               icon={<ShieldAlert size={18} />}
             />
           </div>
+
+          {sigma.error && <ErrorAlert message={`Erreur moteur Sigma : ${sigma.error}`} />}
+
+          {logStats.format === "evtx" && (logStats.top_event_ids?.length || logStats.channels?.length) ? (
+            <div className="card stack">
+              <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
+                Résumé Windows EVTX
+              </h3>
+              {logStats.channels && logStats.channels.length > 0 && (
+                <div className="cluster">
+                  {logStats.channels.map((ch) => (
+                    <span key={ch.channel} className="badge mono">
+                      {ch.channel} ({ch.count})
+                    </span>
+                  ))}
+                </div>
+              )}
+              {logStats.top_event_ids && logStats.top_event_ids.length > 0 && (
+                <div className="cluster">
+                  {logStats.top_event_ids.map((e) => (
+                    <span key={e.event_id} className="badge mono">
+                      EventID {e.event_id} : {e.count}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
 
           {sigma.alerts && sigma.alerts.length > 0 && (
             <div className="card stack">
@@ -245,22 +580,38 @@ export function LogAnalyzerPage({
             </div>
           )}
 
-          {((analysis.ips && analysis.ips.length > 0) || (analysis.domains && analysis.domains.length > 0)) && (
-            <div className="two-col-grid">
-              {analysis.ips && analysis.ips.length > 0 && (
+          {(allIps.length > 0 || privateIps.length > 0 || allDomains.length > 0) && (
+            <div className="stack">
+              {allIps.length > 0 && (
+                <IocEnrichmentTable
+                  title="Adresses IP publiques extraites"
+                  columnLabel="IP"
+                  entries={allIps}
+                />
+              )}
+              {privateIps.length > 0 && (
                 <div className="card stack">
-                  <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>Top IPs enrichies</h3>
+                  <div>
+                    <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
+                      Adresses IP internes / privées ({privateIps.length})
+                    </h3>
+                    <p style={{ margin: "0.25rem 0 0", fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>
+                      Conservées pour l&apos;investigation locale (mouvement latéral, tunneling RDP) — jamais transmises aux APIs TI externes.
+                    </p>
+                  </div>
                   <div className="table-wrap">
                     <table className="data-table">
                       <thead>
-                        <tr><th scope="col">IP</th><th scope="col">Occ.</th><th scope="col">Risque</th></tr>
+                        <tr>
+                          <th scope="col">Adresse IP</th>
+                          <th scope="col">Occurrences</th>
+                        </tr>
                       </thead>
                       <tbody>
-                        {analysis.ips.map((ip) => (
-                          <tr key={ip.ip}>
-                            <td className="mono">{ip.ip}</td>
-                            <td className="tabular-nums">{ip.occurrences}</td>
-                            <td><RiskBadge level={ip.risk?.level} /></td>
+                        {privateIps.map((item) => (
+                          <tr key={item.value}>
+                            <td className="mono">{item.value}</td>
+                            <td className="tabular-nums">{item.occurrences}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -268,26 +619,12 @@ export function LogAnalyzerPage({
                   </div>
                 </div>
               )}
-              {analysis.domains && analysis.domains.length > 0 && (
-                <div className="card stack">
-                  <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>Top Domaines enrichis</h3>
-                  <div className="table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr><th scope="col">Domaine</th><th scope="col">Occ.</th><th scope="col">Risque</th></tr>
-                      </thead>
-                      <tbody>
-                        {analysis.domains.map((d) => (
-                          <tr key={d.domain}>
-                            <td className="mono">{d.domain}</td>
-                            <td className="tabular-nums">{d.occurrences}</td>
-                            <td><RiskBadge level={d.risk?.level} /></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+              {allDomains.length > 0 && (
+                <IocEnrichmentTable
+                  title="Noms de domaine extraits"
+                  columnLabel="Domaine"
+                  entries={allDomains}
+                />
               )}
             </div>
           )}

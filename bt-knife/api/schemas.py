@@ -25,24 +25,6 @@ class AnalysisOptions(BaseModel):
 
 # ── Analyseurs IOC ───────────────────────────────────────────────────────────
 
-class UrlAnalyzeRequest(AnalysisOptions):
-    url: str = Field(..., min_length=3, max_length=4096, description="URL à analyser")
-    use_ml: bool = Field(default=True, description="Activer le scoring ML LightGBM")
-    follow_redirects: bool = Field(default=True, description="Suivre les redirections HTTP")
-
-    @field_validator("url")
-    @classmethod
-    def validate_url(cls, v: str) -> str:
-        val = v.strip()
-        if not val:
-            raise ValueError("URL vide")
-        if is_valid_ip(val):
-            raise ValueError(f"'{val}' est une adresse IP ; utilisez l'endpoint /api/v1/analyze/ip")
-        if not val.startswith(("http://", "https://")):
-            val = f"https://{val}"
-        return val
-
-
 class IpAnalyzeRequest(AnalysisOptions):
     ip: str = Field(..., min_length=7, max_length=45, description="Adresse IPv4 à analyser")
 
@@ -76,18 +58,6 @@ class HashAnalyzeRequest(AnalysisOptions):
         val = v.strip().lower()
         if not is_valid_hash(val):
             raise ValueError(f"Hash invalide (attendu MD5, SHA1, SHA256 ou SHA512) : '{val}'")
-        return val
-
-
-class EmailAnalyzeRequest(AnalysisOptions):
-    email: str = Field(..., min_length=5, max_length=320, description="Adresse email à analyser")
-
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, v: str) -> str:
-        val = v.strip()
-        if not re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", val):
-            raise ValueError(f"Adresse email invalide : '{val}'")
         return val
 
 
@@ -151,12 +121,6 @@ class LocalBehavioralRequest(BaseModel):
     pseudonymize: bool = Field(default=False)
 
 
-class LocalReconstructRequest(AnalysisOptions):
-    pcap_path: Optional[str] = Field(default=None, max_length=2048)
-    log_path: Optional[str] = Field(default=None, max_length=2048)
-    max_iocs: int = Field(default=20, ge=1, le=100)
-
-
 class NetmonRequest(AnalysisOptions):
     mode: Literal["active", "history", "web", "full"] = Field(default="full")
     analyze: bool = Field(default=False, description="Enrichir les IPs découvertes via les sources TI")
@@ -181,7 +145,7 @@ class WatchCreateRequest(BaseModel):
 class ExportRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    result: dict[str, Any] = Field(..., description="Objet résultat retourné par un analyseur bt-knife")
+    result: dict[str, Any] = Field(..., description="Objet résultat retourné par un analyseur Donzark")
     format: Literal["stix2", "misp", "csv", "json", "html"] = Field(default="stix2")
 
 

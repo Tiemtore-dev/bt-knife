@@ -1,7 +1,7 @@
 """
 modules/behavioral_analyzer.py — Analyse comportementale par entité (UEBA) + RBA couplée à Sigma.
 ═══════════════════════════════════════════════════════════════════════════════════════════════
-Intègre `moteur comportementale/` (`Parseur`, `BehavioralBaselineEngine`, `PerEntityMLEngine`,
+Intègre `behavioral_engine/` (`Parseur`, `BehavioralBaselineEngine`, `PerEntityMLEngine`,
 `correlate_incidents`, `accumulate_rba_series`) avec le moteur Rust `sigma_rs` (filtré par
 `logsource`) pour détecter et corroborer menaces connues (Sigma) et inconnues (comportement).
 """
@@ -21,7 +21,7 @@ import numpy as np
 from config import BASE_DIR
 from core.logger import log
 
-_BEHAVIORAL_DIR = BASE_DIR.parent / "moteur comportementale"
+_BEHAVIORAL_DIR = BASE_DIR.parent / "behavioral_engine"
 
 
 def _ensure_behavioral_imports():
@@ -228,9 +228,9 @@ def analyze_behavioral_log(
 
     return {
         "meta": {
-            "tool": "bt-knife",
+            "tool": "donzark",
             "engine": f"behavioral:{mode}" + (f":{ml_method}" if mode == "ml" else ""),
-            "version": "1.0.0",
+            "version": "2.0.0",
             "scan_date": datetime.now(timezone.utc).isoformat(),
             "scan_duration_ms": duration_ms,
         },

@@ -53,21 +53,24 @@ def create_app(
 
         if preload_engines:
             app.state.engines.start_background_warmup()
+            if os.getenv("DONZARK_AUTO_UPDATE_RULES", "1") != "0":
+                app.state.engines.start_background_sigma_sync(min_interval_seconds=0)
 
-        log.info("🚀 bt-knife API v%s démarrée", VERSION)
+        log.info("🚀 Donzark API v%s démarrée", VERSION)
         try:
             yield
         finally:
             await app.state.watch.stop_all()
             await app.state.jobs.stop_all()
             await app.state.engines.stop()
-            log.info("🛑 bt-knife API arrêtée proprement")
+            log.info("🛑 Donzark API arrêtée proprement")
 
     application = FastAPI(
-        title="bt-knife API",
+        title="Donzark API",
         description=(
-            "API REST Blue Team Knife — Threat Intelligence (12 sources), "
-            "YARA, Sigma, Snort/Suricata IDS, PCAP, ML LightGBM, Reconstitution MITRE ATT&CK, "
+            "API REST Donzark (ex bt-knife) — Threat Intelligence (12 sources), "
+            "YARA, Sigma (3 684 règles), Snort/Suricata IDS, PCAP, ML LightGBM, "
+            "UEBA/RBA comportemental, "
             "NetMon, Watch Mode et Exports STIX 2.1 / MISP / CSV / HTML."
         ),
         version=VERSION,
@@ -158,7 +161,7 @@ def create_app(
         async def root_info():
             return JSONResponse(
                 {
-                    "tool": "bt-knife",
+                    "tool": "donzark",
                     "version": VERSION,
                     "docs": "/docs",
                     "health": "/api/v1/health",
@@ -182,11 +185,11 @@ def run_server(
     """Lance le serveur HTTP Uvicorn pour l'API bt-knife."""
     if not preload:
         os.environ["BT_KNIFE_NO_PRELOAD"] = "1"
+    from api.security import TOKEN_FILE_PATH
     token = get_or_create_api_token()
-    token_file = BASE_DIR / ".bt-knife-api.token"
     log.info("🌐 Interface Web : http://%s:%d", host, port)
     log.info("📚 Swagger UI    : http://%s:%d/docs", host, port)
-    log.info("🔐 Token API     : stocké dans %s (permissions 0600, len=%d)", token_file, len(token))
+    log.info("🔐 Token API     : stocké dans %s (permissions 0600, len=%d)", TOKEN_FILE_PATH, len(token))
     if reload:
         uvicorn.run("api.app:app", host=host, port=port, reload=True)
     else:
@@ -202,7 +205,7 @@ def run_cli() -> None:
     """Point d'entrée console `bt-knife-api`."""
     import argparse
 
-    parser = argparse.ArgumentParser(prog="bt-knife-api", description="Serveur API REST + Web UI de bt-knife")
+    parser = argparse.ArgumentParser(prog="donzark-api", description="Serveur API REST + Web UI de Donzark (ex bt-knife)")
     parser.add_argument("--host", default="127.0.0.1", help="Adresse d'écoute (défaut: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8000, help="Port d'écoute (défaut: 8000)")
     parser.add_argument("--reload", action="store_true", help="Rechargement auto (dev)")

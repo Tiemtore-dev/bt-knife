@@ -139,7 +139,7 @@ export function PcapPage({
         ) : (
           <TextField
             label="Chemin local du fichier PCAP"
-            placeholder="/Users/.../demo/capture.pcap"
+            placeholder="/chemin/vers/capture.pcap"
             value={localPath}
             onChange={(e) => setLocalPath(e.target.value)}
           />

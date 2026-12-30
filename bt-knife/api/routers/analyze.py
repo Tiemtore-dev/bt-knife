@@ -15,11 +15,9 @@ from api.schemas import (
     BulkAnalyzeRequest,
     CveAnalyzeRequest,
     DomainAnalyzeRequest,
-    EmailAnalyzeRequest,
     ExtractIocsRequest,
     HashAnalyzeRequest,
     IpAnalyzeRequest,
-    UrlAnalyzeRequest,
 )
 from api.security import require_auth
 from core.utils import (
@@ -46,23 +44,6 @@ def _record(request: Request, scan_type: str, target: str, result: dict) -> dict
         scan_id = request.app.state.history.record(scan_type, target, result)
         result["scan_id"] = scan_id
     return result
-
-
-@router.post("/analyze/url", summary="Analyser une URL (sources TI, SSL, WHOIS, redirections, typosquatting, ML)")
-async def analyze_url_endpoint(payload: UrlAnalyzeRequest, request: Request) -> dict:
-    from modules.url_analyzer import analyze_url
-
-    effective_offline = payload.offline if payload.offline is not None else is_offline()
-    with offline_scope(payload.offline):
-        result = await analyze_url(
-            payload.url,
-            use_ml=payload.use_ml and not effective_offline,
-            timeout=payload.timeout,
-            follow_redirects=payload.follow_redirects,
-        )
-    if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
-    return _record(request, "url", payload.url, result)
 
 
 @router.post("/analyze/ip", summary="Analyser une adresse IP (TI, géolocalisation, reverse DNS, DNSBL, Tor)")
@@ -98,22 +79,6 @@ async def analyze_hash_endpoint(payload: HashAnalyzeRequest, request: Request) -
     return _record(request, "hash", payload.hash, result)
 
 
-@router.post("/analyze/email", summary="Analyser une adresse email (MX, SPF/DKIM/DMARC, jetable, HIBP, WHOIS)")
-async def analyze_email_endpoint(payload: EmailAnalyzeRequest, request: Request) -> dict:
-    from modules.email_analyzer import analyze_email
-
-    effective_offline = payload.offline if payload.offline is not None else is_offline()
-    with offline_scope(payload.offline):
-        result = await analyze_email(
-            payload.email,
-            timeout=payload.timeout,
-            offline=effective_offline,
-        )
-    if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
-    return _record(request, "email", payload.email, result)
-
-
 @router.post("/analyze/cve", summary="Rechercher une vulnérabilité CVE (NVD, CIRCL, CVSS, CPE, exploits)")
 async def analyze_cve_endpoint(payload: CveAnalyzeRequest, request: Request) -> dict:
     from modules.cve_lookup import analyze_cve
@@ -136,7 +101,6 @@ async def analyze_bulk_endpoint(payload: BulkAnalyzeRequest, request: Request) -
     from modules.domain_analyzer import analyze_domain
     from modules.hash_lookup import analyze_hash
     from modules.ip_analyzer import analyze_ip
-    from modules.url_analyzer import analyze_url
 
     start_time = time.time()
     raw_iocs = [line.strip() for line in payload.iocs if line.strip() and not line.strip().startswith("#")]
@@ -154,14 +118,6 @@ async def analyze_bulk_endpoint(payload: BulkAnalyzeRequest, request: Request) -
                     if is_valid_ip(ioc):
                         res = await analyze_ip(ioc, timeout=payload.timeout)
                         ioc_type = "ip"
-                    elif is_valid_url(ioc) or ioc.startswith(("http://", "https://")):
-                        url = normalize_url(ioc) if not ioc.startswith("http") else ioc
-                        res = await analyze_url(
-                            url,
-                            use_ml=payload.use_ml and not effective_offline,
-                            timeout=payload.timeout,
-                        )
-                        ioc_type = "url"
                     elif is_valid_domain(ioc):
                         res = await analyze_domain(ioc, timeout=payload.timeout)
                         ioc_type = "domain"
@@ -189,7 +145,7 @@ async def analyze_bulk_endpoint(payload: BulkAnalyzeRequest, request: Request) -
 
     bulk_result = {
         "meta": {
-            "tool": "bt-knife",
+            "tool": "donzark",
             "version": VERSION,
             "scan_date": datetime.now(timezone.utc).isoformat(),
             "scan_duration_ms": int((time.time() - start_time) * 1000),

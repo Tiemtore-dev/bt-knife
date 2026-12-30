@@ -271,7 +271,7 @@ async def analyze_domain(domain: str, timeout: int = 10) -> dict:
 
     result = {
         "meta": {
-            "tool": "bt-knife",
+            "tool": "donzark",
             "version": "1.0.0",
             "scan_date": datetime.now(timezone.utc).isoformat(),
         },
@@ -318,11 +318,14 @@ async def analyze_domain(domain: str, timeout: int = 10) -> dict:
     # ── 6. Score de réputation ───────────────────────────────────────────
     threat_count = sum(1 for sr in source_results if sr.verdict == "MALICIOUS")
     suspicious_count = sum(1 for sr in source_results if sr.verdict == "SUSPICIOUS")
+    flagged_sources = [sr.source_name for sr in source_results if sr.verdict in ("MALICIOUS", "SUSPICIOUS")]
     total = sum(1 for sr in source_results if sr.verdict not in ("ERROR", "NOT_SUPPORTED", "UNKNOWN"))
 
     risk_factors = []
     whois = result["whois"]
-    if whois.get("domain_age_days", 365) < 30:
+    if whois.get("domain_age_days", 365) < 7:
+        risk_factors.append("Domaine très récent (< 7 jours)")
+    elif whois.get("domain_age_days", 365) < 30:
         risk_factors.append("Domaine récent (< 30 jours)")
     if whois.get("privacy_protection"):
         risk_factors.append("WHOIS privacy activé")
@@ -334,16 +337,20 @@ async def analyze_domain(domain: str, timeout: int = 10) -> dict:
     score = 0.0
     if total > 0:
         score = (threat_count + suspicious_count * 0.5) / total
-    if whois.get("domain_age_days", 365) < 7:
-        score = max(score, 0.5)
-
     score = min(score, 1.0)
 
-    if score >= 0.8:
+    has_signal = bool(flagged_sources)
+    if not has_signal and total == 0:
+        level = "UNKNOWN"
+        score = 0.0
+    elif not has_signal:
+        level = "CLEAN"
+        score = 0.0
+    elif score >= 0.8:
         level = "MALICIOUS"
     elif score >= 0.5:
         level = "HIGH_RISK"
-    elif score >= 0.25:
+    elif score >= 0.25 or has_signal:
         level = "SUSPICIOUS"
     else:
         level = "CLEAN"
@@ -352,6 +359,10 @@ async def analyze_domain(domain: str, timeout: int = 10) -> dict:
         "score": round(score, 4),
         "level": level,
         "risk_factors": risk_factors,
+        "flagged_sources": flagged_sources,
+        "malicious_sources": threat_count,
+        "suspicious_sources": suspicious_count,
+        "total_checked": total,
     }
 
     result["meta"]["scan_duration_ms"] = int((time.time() - start_time) * 1000)

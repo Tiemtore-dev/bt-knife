@@ -33,9 +33,11 @@ class EngineRegistry:
         self._snort_engine = None
         self._yara_compiled: Optional[tuple[list, int]] = None
         self._warmup_task: Optional[asyncio.Task] = None
+        self._sigma_sync_task: Optional[asyncio.Task] = None
         self.yara_status: str = "not_loaded"
         self.sigma_status: str = "not_loaded"
         self.snort_status: str = "not_loaded"
+        self.sigma_sync_status: dict[str, Any] = {"status": "idle"}
 
     def get_sigma(self):
         with self._lock:
@@ -69,6 +71,44 @@ class EngineRegistry:
                     self._yara_compiled = ([], 0)
                     self.yara_status = f"error: {exc}"
             return self._yara_compiled
+
+    def reload_sigma(self) -> int:
+        """Recharge uniquement le moteur Sigma en mémoire après synchronisation."""
+        with self._lock:
+            self._sigma_engine = None
+        sigma = self.get_sigma()
+        return len(sigma.rules)
+
+    def start_background_sigma_sync(self, min_interval_seconds: int = 0) -> None:
+        """Vérifie et télécharge les mises à jour Sigma en tâche de fond au démarrage."""
+        if self._sigma_sync_task is not None:
+            return
+
+        async def _sync():
+            try:
+                from scripts.update_rules import sync_sigma_rules
+                self.sigma_sync_status = {"status": "checking"}
+                res = await asyncio.to_thread(
+                    sync_sigma_rules,
+                    BASE_DIR / "sigma_rules",
+                    False,
+                    min_interval_seconds,
+                )
+                self.sigma_sync_status = {"status": "done", **res}
+                if res.get("rules_added", 0) > 0:
+                    total = await asyncio.to_thread(self.reload_sigma)
+                    log.info(
+                        "🔄 Sigma rechargé après sync : +%d nouvelles règles (%d au total)",
+                        res["rules_added"],
+                        total,
+                    )
+            except asyncio.CancelledError:
+                pass
+            except Exception as exc:
+                self.sigma_sync_status = {"status": "error", "error": str(exc)}
+                log.warning("Erreur sync auto Sigma : %s", exc)
+
+        self._sigma_sync_task = asyncio.create_task(_sync())
 
     def reload_rules(self) -> dict[str, Any]:
         """Force le rechargement complet de tous les jeux de règles."""
@@ -108,12 +148,13 @@ class EngineRegistry:
         self._warmup_task = asyncio.create_task(_warm())
 
     async def stop(self) -> None:
-        if self._warmup_task and not self._warmup_task.done():
-            self._warmup_task.cancel()
-            try:
-                await self._warmup_task
-            except asyncio.CancelledError:
-                pass
+        for task in (self._warmup_task, self._sigma_sync_task):
+            if task and not task.done():
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
 
     def summary(self) -> dict[str, Any]:
         sigma_count = len(self._sigma_engine.rules) if self._sigma_engine else 0
@@ -124,6 +165,7 @@ class EngineRegistry:
             "sigma": {"status": self.sigma_status, "loaded": sigma_count},
             "snort": {"status": self.snort_status, "loaded": snort_count},
             "yara": {"status": self.yara_status, "loaded": yara_count, "skipped": yara_skipped},
+            "sigma_sync": self.sigma_sync_status,
         }
 
 
@@ -135,7 +177,7 @@ class ScanHistoryStore:
     """Stocke les résultats d'analyses récentes dans une base SQLite dédiée."""
 
     def __init__(self, db_path: Optional[Path] = None, max_entries: int = 250) -> None:
-        self.db_path = db_path or (BASE_DIR / "bt-knife-history.db")
+        self.db_path = db_path or (BASE_DIR / "donzark-history.db")
         self.max_entries = max_entries
         self._lock = threading.Lock()
         self._init_db()
@@ -264,14 +306,10 @@ async def _analyze_watch_target(target: str, timeout: int = 10, offline: Optiona
         if is_valid_ip(t):
             from modules.ip_analyzer import analyze_ip
             return await analyze_ip(t, timeout=timeout)
-        if is_valid_url(t) or t.startswith(("http://", "https://")):
-            from modules.url_analyzer import analyze_url
-            return await analyze_url(normalize_url(t), use_ml=False, timeout=timeout)
         if is_valid_domain(t):
             from modules.domain_analyzer import analyze_domain
             return await analyze_domain(t, timeout=timeout)
-        from modules.url_analyzer import analyze_url
-        return await analyze_url(normalize_url(t), use_ml=False, timeout=timeout)
+        return {"error": f"Type de cible non supporté pour watch : '{t}' (IP ou domaine attendu)"}
 
 
 class WatchManager:

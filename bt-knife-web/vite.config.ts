@@ -5,14 +5,18 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 function readLocalDevToken(): string | undefined {
+  if (process.env.DONZARK_API_TOKEN) return process.env.DONZARK_API_TOKEN;
   if (process.env.BT_KNIFE_API_TOKEN) return process.env.BT_KNIFE_API_TOKEN;
-  const tokenPath = path.resolve(__dirname, "../bt-knife/.bt-knife-api.token");
-  try {
-    if (fs.existsSync(tokenPath)) {
-      return fs.readFileSync(tokenPath, "utf-8").trim() || undefined;
+  for (const name of [".donzark-api.token", ".bt-knife-api.token"]) {
+    const tokenPath = path.resolve(__dirname, `../bt-knife/${name}`);
+    try {
+      if (fs.existsSync(tokenPath)) {
+        const val = fs.readFileSync(tokenPath, "utf-8").trim();
+        if (val) return val;
+      }
+    } catch {
+      // Ignore read errors
     }
-  } catch {
-    // Ignore read errors
   }
   return undefined;
 }

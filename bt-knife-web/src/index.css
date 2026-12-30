@@ -101,10 +101,12 @@
   inset-block-start: 0;
   z-index: var(--z-sticky);
   min-block-size: var(--header-height);
-  background: var(--color-surface);
+  background: var(--color-header-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-block-end: var(--border-width) solid var(--color-border);
-  padding-inline: calc(var(--spacing) * 3);
-  padding-block: calc(var(--spacing) * 2);
+  padding-inline: calc(var(--spacing) * 3.5);
+  padding-block: calc(var(--spacing) * 1.5);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -218,11 +220,11 @@
 }
 
 .nav-link[aria-current="page"] {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
-  border-color: var(--color-border);
+  background: var(--color-brand-subtle);
+  color: var(--color-fg);
+  border-color: transparent;
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--color-accent);
+  box-shadow: inset 3px 0 0 var(--color-brand);
 }
 
 /* ─── Primitives & Cards ────────────────────────────────────────────────── */
@@ -253,13 +255,86 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: calc(var(--spacing) * 4);
-  box-shadow: var(--shadow-sm);
   min-inline-size: 0;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 @media (min-width: 48rem) {
   .card {
     padding: calc(var(--spacing) * 5);
   }
+}
+
+.launcher-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--spacing) * 2);
+  text-align: start;
+  cursor: pointer;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: calc(var(--spacing) * 4);
+  transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .launcher-card:hover {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface-2);
+  }
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.kpi-cell {
+  padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 1);
+  border-inline-end: var(--border-width) solid var(--color-border);
+  border-block-end: var(--border-width) solid var(--color-border);
+  min-inline-size: 0;
+}
+.kpi-cell-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.helper-details {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+}
+.helper-details > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-fg);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.helper-details > summary::-webkit-details-marker {
+  display: none;
+}
+.helper-details[open] > summary {
+  margin-block-end: calc(var(--spacing) * 3);
+}
+
+.range-input {
+  inline-size: 100%;
+  accent-color: var(--color-ueba);
+  cursor: pointer;
 }
 
 .card-subtle {

@@ -104,7 +104,7 @@ async def health(request: Request) -> dict:
     engines = request.app.state.engines
     return {
         "status": "ok",
-        "tool": "bt-knife",
+        "tool": "donzark",
         "version": VERSION,
         "offline": is_offline(),
         "engines": engines.summary(),

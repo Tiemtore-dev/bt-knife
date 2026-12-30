@@ -1405,7 +1405,7 @@ async def analyze_netmon(
 
     result = {
         "meta": {
-            "tool": "bt-knife",
+            "tool": "donzark",
             "version": "1.0.0",
             "scan_date": datetime.now(timezone.utc).isoformat(),
             "mode": mode,

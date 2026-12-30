@@ -194,7 +194,7 @@ async def analyze_ip(ip: str, timeout: int = 10) -> dict:
 
     result = {
         "meta": {
-            "tool": "bt-knife",
+            "tool": "donzark",
             "version": "1.0.0",
             "scan_date": datetime.now(timezone.utc).isoformat(),
         },
@@ -260,7 +260,10 @@ async def analyze_ip(ip: str, timeout: int = 10) -> dict:
     ]
 
     # ── Score agrégé ─────────────────────────────────────────────────────
-    threat_count = sum(1 for sr in source_results if sr.verdict in ("MALICIOUS", "SUSPICIOUS"))
+    malicious_sources = sum(1 for sr in source_results if sr.verdict == "MALICIOUS")
+    suspicious_sources = sum(1 for sr in source_results if sr.verdict == "SUSPICIOUS")
+    flagged_sources = [sr.source_name for sr in source_results if sr.verdict in ("MALICIOUS", "SUSPICIOUS")]
+    threat_count = malicious_sources + suspicious_sources
     total_checked = sum(1 for sr in source_results if sr.verdict not in ("ERROR", "NOT_SUPPORTED", "UNKNOWN"))
 
     # Facteurs de risque supplémentaires
@@ -268,7 +271,8 @@ async def analyze_ip(ip: str, timeout: int = 10) -> dict:
     if is_tor:
         risk_factors.append("Tor exit node")
     if listed_bls:
-        risk_factors.append(f"DNSBL: {len(listed_bls)} listes")
+        bl_names = ", ".join(b.get("blacklist", b.get("server", "?")) for b in listed_bls)
+        risk_factors.append(f"DNSBL: {len(listed_bls)} liste(s) ({bl_names})")
     if geo.get("is_proxy"):
         risk_factors.append("Proxy/VPN détecté")
 
@@ -281,11 +285,17 @@ async def analyze_ip(ip: str, timeout: int = 10) -> dict:
         score = max(score, 0.3 * len(listed_bls))
     score = min(score, 1.0)
 
-    if score >= 0.8:
+    has_signal = bool(flagged_sources or is_tor or listed_bls)
+    if not has_signal and total_checked == 0:
+        level = "UNKNOWN"
+    elif not has_signal:
+        level = "CLEAN"
+        score = 0.0
+    elif score >= 0.8:
         level = "MALICIOUS"
     elif score >= 0.5:
         level = "HIGH_RISK"
-    elif score >= 0.25:
+    elif score >= 0.25 or has_signal:
         level = "SUSPICIOUS"
     else:
         level = "CLEAN"
@@ -294,6 +304,10 @@ async def analyze_ip(ip: str, timeout: int = 10) -> dict:
         "score": round(score, 4),
         "level": level,
         "risk_factors": risk_factors,
+        "flagged_sources": flagged_sources,
+        "malicious_sources": malicious_sources,
+        "suspicious_sources": suspicious_sources,
+        "total_checked": total_checked,
     }
 
     result["meta"]["scan_duration_ms"] = int((time.time() - start_time) * 1000)

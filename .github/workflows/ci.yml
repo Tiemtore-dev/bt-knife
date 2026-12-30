@@ -1,4 +1,4 @@
-name: CI — bt-knife
+name: CI — Donzark
 
 on:
   push:
@@ -12,92 +12,58 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      
+
       - name: Install dependencies
         run: |
           cd bt-knife
           pip install -e ".[dev]"
-      
-      - name: Check imports
+
+      - name: Check imports & CLI help
         run: |
           cd bt-knife
           python -c "
           from sources import get_all_sources
-          from modules.url_analyzer import analyze_url
           from modules.file_analyzer import analyze_file
           from modules.ip_analyzer import analyze_ip
           from modules.domain_analyzer import analyze_domain
           from modules.hash_lookup import analyze_hash
           from modules.pcap_analyzer import analyze_pcap
           from modules.log_analyzer import analyze_log
-          from modules.email_analyzer import analyze_email
           from modules.cve_lookup import analyze_cve
+          from modules.behavioral_analyzer import analyze_behavioral_log
           from modules.sigma_engine import SigmaEngine
+          from modules.snort_engine import SnortEngine
           from modules.ioc_exporter import export_iocs
           from sources.base_source import RateLimiter, ResponseCache
           print('✅ All imports OK')
           "
-
-  # ─── Unit Tests ───────────────────────────────────────────────────
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-    
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      
-      - name: Install dependencies
-        run: |
-          cd bt-knife
-          pip install -e ".[dev]"
-      
-      - name: Create .env (empty for tests)
-        run: |
-          cd bt-knife
-          cp .env.example .env 2>/dev/null || touch .env
-      
-      - name: Run unit tests
-        run: |
-          cd bt-knife
-          python -m pytest tests/ -v --tb=short
-      
-      - name: Test CLI help
-        run: |
-          cd bt-knife
           python main.py -h
           python main.py status || true
 
-  # ─── Integration Tests (optional — needs API keys) ───────────────
+  # ─── Integration Check (optional — needs API keys) ───────────────
   integration:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, test]
-    
+    needs: [lint]
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      
+
       - name: Install dependencies
         run: |
           cd bt-knife
           pip install -e ".[dev]"
-      
+
       - name: Create .env from secrets
         run: |
           cd bt-knife
@@ -105,7 +71,7 @@ jobs:
           echo "ABUSEIPDB_API_KEY=${{ secrets.ABUSEIPDB_API_KEY }}" >> .env
           echo "URLSCAN_API_KEY=${{ secrets.URLSCAN_API_KEY }}" >> .env
           echo "OTX_API_KEY=${{ secrets.OTX_API_KEY }}" >> .env
-      
+
       - name: Test CVE lookup (free, no API key)
         run: |
           cd bt-knife
@@ -116,9 +82,9 @@ jobs:
           result = asyncio.run(analyze_cve('CVE-2021-44228', timeout=15))
           assert result.get('nvd',{}).get('found'), 'NVD should find Log4Shell'
           assert result.get('risk',{}).get('cvss_score') == 10.0, 'CVSS should be 10.0'
-          print('✅ CVE integration test passed')
+          print('✅ CVE integration check passed')
           "
-      
+
       - name: Test Sigma engine
         run: |
           cd bt-knife

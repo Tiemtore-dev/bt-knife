@@ -10,6 +10,7 @@ Fonctionnalités :
 """
 
 import asyncio
+import ipaddress
 import os
 import re
 import time
@@ -26,17 +27,49 @@ from core.utils import extract_iocs, is_valid_ip, is_valid_url, is_valid_domain
 # Extraction d'IOCs depuis un PCAP
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _extract_pcap_data(filepath: str) -> dict:
+_IP_PROTO_NAMES = {
+    0: "IPv6-HopOpt",
+    1: "ICMP",
+    2: "IGMP",
+    4: "IP-in-IP",
+    6: "TCP",
+    17: "UDP",
+    41: "IPv6-in-IPv4",
+    47: "GRE",
+    50: "ESP",
+    51: "AH",
+    58: "ICMPv6",
+    89: "OSPF",
+    132: "SCTP",
+}
+
+
+def _is_global_ip(ip_str: str) -> bool:
+    try:
+        return ipaddress.ip_address(ip_str).is_global
+    except ValueError:
+        return False
+
+
+def _extract_pcap_data(filepath: str, return_packets: bool = False) -> dict:
     """
     Parse un fichier PCAP et extrait les données pertinentes.
-    Utilise scapy pour le parsing multi-format (pcap, pcapng, cap).
+    Utilise scapy pour le parsing multi-format (pcap, pcapng, cap) en IPv4 et IPv6.
     """
     try:
-        from scapy.all import rdpcap, IP, TCP, UDP, DNS, DNSQR, DNSRR, Raw
+        from scapy.all import rdpcap, IP, IPv6, TCP, UDP, DNS, DNSQR, DNSRR, Raw
     except ImportError:
         return {"error": "scapy non installé — pip install scapy"}
 
     log.info("📦 Chargement du PCAP : %s", filepath)
+
+    try:
+        with open(filepath, "rb") as f:
+            magic = f.read(4)
+        if magic == b"GMBU":
+            return {"error": "Format Microsoft Network Monitor 2.x (GMBU) non supporté par scapy — convertissez en pcap/pcapng via editcap"}
+    except OSError:
+        pass
 
     try:
         packets = rdpcap(filepath)
@@ -65,26 +98,38 @@ def _extract_pcap_data(filepath: str) -> dict:
     ua_re = re.compile(rb"User-Agent:\s*(.+?)(?:\r\n|\n)", re.IGNORECASE)
 
     for pkt in packets:
-        # ── Couche IP ────────────────────────────────────────────────
+        # ── Couche IP (IPv4 & IPv6) ──────────────────────────────────
+        src_ip = None
+        dst_ip = None
+        proto_num = None
         if pkt.haslayer(IP):
             ip_layer = pkt[IP]
-            all_ips_src.append(ip_layer.src)
-            all_ips_dst.append(ip_layer.dst)
+            src_ip, dst_ip, proto_num = ip_layer.src, ip_layer.dst, int(ip_layer.proto)
+        elif pkt.haslayer(IPv6):
+            ip_layer = pkt[IPv6]
+            src_ip, dst_ip, proto_num = ip_layer.src, ip_layer.dst, int(ip_layer.nh)
+
+        if src_ip is not None and dst_ip is not None:
+            all_ips_src.append(src_ip)
+            all_ips_dst.append(dst_ip)
 
             if pkt.haslayer(TCP):
                 protocols["TCP"] += 1
-                dst_ports[pkt[TCP].dport] += 1
-                conv_key = (ip_layer.src, ip_layer.dst, "TCP", pkt[TCP].dport)
+                dport = int(pkt[TCP].dport)
+                dst_ports[dport] += 1
+                conv_key = (src_ip, dst_ip, "TCP", dport)
                 conversations[conv_key] += 1
                 conv_bytes[conv_key] += len(pkt)
             elif pkt.haslayer(UDP):
                 protocols["UDP"] += 1
-                dst_ports[pkt[UDP].dport] += 1
-                conv_key = (ip_layer.src, ip_layer.dst, "UDP", pkt[UDP].dport)
+                dport = int(pkt[UDP].dport)
+                dst_ports[dport] += 1
+                conv_key = (src_ip, dst_ip, "UDP", dport)
                 conversations[conv_key] += 1
                 conv_bytes[conv_key] += len(pkt)
             else:
-                protocols[str(ip_layer.proto)] += 1
+                proto_name = _IP_PROTO_NAMES.get(proto_num, f"PROTO_{proto_num}")
+                protocols[proto_name] += 1
 
         # ── DNS ──────────────────────────────────────────────────────
         if pkt.haslayer(DNS):
@@ -158,21 +203,14 @@ def _extract_pcap_data(filepath: str) -> dict:
     ip_dst_counter = Counter(all_ips_dst)
     all_unique_ips = set(all_ips_src + all_ips_dst)
 
-    # Filtrer les IPs privées/locales pour l'analyse TI
-    private_prefixes = ("10.", "172.16.", "172.17.", "172.18.", "172.19.",
-                        "172.20.", "172.21.", "172.22.", "172.23.", "172.24.",
-                        "172.25.", "172.26.", "172.27.", "172.28.", "172.29.",
-                        "172.30.", "172.31.", "192.168.", "127.", "0.", "255.")
-    external_ips = [
-        ip for ip in all_unique_ips
-        if not any(ip.startswith(p) for p in private_prefixes)
-        and is_valid_ip(ip)
-    ]
+    # Séparer les IPs globales (pour TI externe) des IPs privées/link-local/multicast
+    external_ips = [ip for ip in all_unique_ips if _is_global_ip(ip)]
+    private_ips = [ip for ip in all_unique_ips if not _is_global_ip(ip)]
 
     # Domaines uniques depuis DNS
     unique_domains = list(set(dns_queries))
 
-    return {
+    out = {
         "total_packets": len(packets),
         "protocols": dict(protocols.most_common(10)),
         "top_dst_ports": dict(dst_ports.most_common(20)),
@@ -180,6 +218,7 @@ def _extract_pcap_data(filepath: str) -> dict:
             "unique_src_ips": len(set(all_ips_src)),
             "unique_dst_ips": len(set(all_ips_dst)),
             "total_external_ips": len(external_ips),
+            "total_private_ips": len(private_ips),
             "dns_queries": len(dns_queries),
             "http_requests": len(http_requests),
             "unique_domains": len(unique_domains),
@@ -205,11 +244,15 @@ def _extract_pcap_data(filepath: str) -> dict:
         ],
         "iocs": {
             "external_ips": sorted(external_ips)[:100],
+            "private_ips": sorted(private_ips)[:100],
             "domains": unique_domains[:100],
             "urls": sorted(urls_found)[:100],
             "payload_iocs": payload_iocs,
         },
     }
+    if return_packets:
+        out["_packets"] = packets
+    return out
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -225,26 +268,9 @@ async def _auto_analyze_iocs(
 ) -> dict:
     """
     Analyse automatiquement les IOCs extraits du PCAP
-    via les modules url_analyzer, ip_analyzer, domain_analyzer.
+    via les modules ip_analyzer et domain_analyzer.
     """
     results = {"urls": [], "ips": [], "domains": []}
-
-    # ── URLs ─────────────────────────────────────────────────────────────
-    if urls:
-        from modules.url_analyzer import analyze_url
-        log.info("🔗 Auto-analyse de %d URLs (max %d)...", len(urls), max_iocs)
-        for url in urls[:max_iocs]:
-            try:
-                r = await analyze_url(url, use_ml=False, timeout=timeout)
-                risk = r.get("risk", {})
-                results["urls"].append({
-                    "url": url,
-                    "risk_level": risk.get("level", "UNKNOWN"),
-                    "risk_score": risk.get("score", 0),
-                    "sources_checked": len(r.get("sources", [])),
-                })
-            except Exception as e:
-                results["urls"].append({"url": url, "error": str(e)})
 
     # ── IPs ──────────────────────────────────────────────────────────────
     if ips:
@@ -321,8 +347,8 @@ async def analyze_pcap(
 
     result = {
         "meta": {
-            "tool": "bt-knife",
-            "version": "1.0.0",
+            "tool": "donzark",
+            "version": "2.0.0",
             "scan_date": datetime.now(timezone.utc).isoformat(),
         },
         "target": {
@@ -334,12 +360,14 @@ async def analyze_pcap(
     }
 
     # ── 1. Extraction des données réseau ─────────────────────────────────
-    pcap_data = _extract_pcap_data(filepath)
+    pcap_data = _extract_pcap_data(filepath, return_packets=True)
 
     if "error" in pcap_data:
         result["error"] = pcap_data["error"]
         result["meta"]["scan_duration_ms"] = int((time.time() - start_time) * 1000)
         return result
+
+    loaded_packets = pcap_data.pop("_packets", None)
 
     result["network"] = {
         "total_packets": pcap_data["total_packets"],
@@ -425,7 +453,10 @@ async def analyze_pcap(
             snort = SnortEngine(rules_dir=str(base_dir / "snort_rules"))
         if snort.rules:
             log.info("🛡️  Scan Snort IDS : %d règles...", len(snort.rules))
-            snort_result = snort.scan_pcap(filepath)
+            if loaded_packets is not None and hasattr(snort, "scan_packets"):
+                snort_result = snort.scan_packets(loaded_packets, filepath=filepath)
+            else:
+                snort_result = snort.scan_pcap(filepath)
             result["snort_ids"] = {
                 "rules_loaded": snort_result.get("rules_loaded", 0),
                 "packets_scanned": snort_result.get("packets_scanned", 0),
@@ -444,7 +475,7 @@ async def analyze_pcap(
                     f"({p1} critiques, {p2} élevées)"
                 )
     except Exception as e:
-        log.debug("Snort IDS non disponible : %s", e)
+        log.warning("Erreur scan Snort IDS : %s", e)
 
     # ── Risk score ───────────────────────────────────────────────────────
     risk_score = 0.0

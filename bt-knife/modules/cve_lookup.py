@@ -175,7 +175,7 @@ async def analyze_cve(
 
     result = {
         "meta": {
-            "tool": "bt-knife",
+            "tool": "donzark",
             "version": VERSION,
             "scan_date": datetime.now(timezone.utc).isoformat(),
         },

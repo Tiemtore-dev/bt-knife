@@ -13,6 +13,8 @@ Fonctionnalités :
 """
 
 import asyncio
+import base64
+import binascii
 import os
 import re
 import time
@@ -305,6 +307,153 @@ def _analyze_archive(filepath: str) -> dict:
 # YARA scan
 # ══════════════════════════════════════════════════════════════════════════════
 
+# Variables externes standard (THOR / signature-base, VirusTotal / InQuest)
+YARA_DEFAULT_EXTERNALS = {
+    "filename": "",
+    "filepath": "",
+    "extension": "",
+    "filetype": "",
+    "owner": "",
+    "new_file": True,
+}
+
+# Règle auxiliaire partagée (000_common_rules.yar) pour les règles ELF qui y font référence
+_IS_ELF_PRELUDE = """
+private rule is__elf {
+    strings:
+        $__btk_elf_hdr = { 7F 45 4C 46 }
+    condition:
+        $__btk_elf_hdr at 0
+}
+"""
+_IS_ELF_USAGE_RE = re.compile(r"\bis__elf\b")
+_IS_ELF_DEF_RE = re.compile(r"^\s*(?:private\s+|global\s+)*rule\s+is__elf\b", re.MULTILINE)
+
+# Bornes de sécurité pour la passe de décodage Base64 statique (scripts)
+_SCRIPT_EXTENSIONS = frozenset({
+    ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".ps1", ".psm1",
+    ".bat", ".cmd", ".sh", ".bash", ".py", ".pl", ".php", ".txt", ".unknown", "",
+})
+_MAX_B64_SCAN_BYTES = 2 * 1024 * 1024  # 2 MiB max pour la recherche Base64
+_MAX_B64_OUTPUT_BYTES = 512 * 1024     # 512 KiB max par couche décodée
+_MAX_B64_LAYERS = 6
+_B64_QUOTED_CHUNK_RE = re.compile(rb'["\']([A-Za-z0-9+/=]{10,})["\']')
+_B64_STANDALONE_RE = re.compile(rb'(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{48,}={0,2}(?![A-Za-z0-9+/=])')
+
+
+def _is_mostly_text(blob: bytes) -> bool:
+    if not blob:
+        return False
+    printable = sum(1 for b in blob if b in (9, 10, 13) or 32 <= b <= 126)
+    return (printable / len(blob)) >= 0.75
+
+
+def _try_decode_b64_bytes(candidate: bytes) -> Optional[bytes]:
+    if len(candidate) < 24 or len(candidate) > _MAX_B64_OUTPUT_BYTES * 2:
+        return None
+    cleaned = b"".join(candidate.split())
+    if len(cleaned) < 24:
+        return None
+    padded = cleaned + b"=" * (-len(cleaned) % 4)
+    try:
+        decoded = base64.b64decode(padded, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    if not decoded or len(decoded) > _MAX_B64_OUTPUT_BYTES:
+        return None
+    # Accepter le texte ASCII/UTF-8 lisible, ou un binaire exécutable imbriqué (MZ/ELF)
+    if _is_mostly_text(decoded) or decoded[:2] == b"MZ" or decoded[:4] == b"\x7fELF":
+        return decoded
+    # Vérifier le cas PowerShell UTF-16LE encodé en Base64 (-enc)
+    if len(decoded) >= 16 and len(decoded) % 2 == 0 and decoded[1::2].count(0) >= len(decoded) // 4:
+        try:
+            u16 = decoded.decode("utf-16-le", errors="ignore").encode("utf-8", errors="ignore")
+            if _is_mostly_text(u16) and len(u16) >= 16:
+                return u16
+        except Exception:
+            pass
+    return None
+
+
+def extract_decoded_script_layers(
+    data: bytes,
+    extension: str = "",
+    max_layers: int = _MAX_B64_LAYERS,
+) -> list[dict]:
+    """
+    Décodage Base64 statique et borné (sans exécution) sur les scripts/textes.
+    Gère les tableaux de fragments Base64 concaténés (ex. VBScript Array(...))
+    ainsi que les blobs Base64 autonomes (ASCII/UTF-8 et PowerShell UTF-16LE).
+    """
+    if not data or len(data) > _MAX_B64_SCAN_BYTES:
+        return []
+    ext = (extension or "").lower()
+    # Ne pas scanner les binaires natifs purs sauf petite taille ou extension script
+    if ext not in _SCRIPT_EXTENSIONS:
+        return []
+    if data[:2] == b"MZ" or data[:4] in (b"\x7fELF", b"PK\x03\x04", b"%PDF", b"\xd0\xcf\x11\xe0"):
+        return []
+    if not _is_mostly_text(data[:4096]):
+        return []
+
+    layers: list[dict] = []
+    seen_payloads: set[bytes] = set()
+
+    # 1. Fragments Base64 quotés consécutifs (ex. VBS Array("...", "..."), JS/PS)
+    quoted_chunks = _B64_QUOTED_CHUNK_RE.findall(data)
+    if len(quoted_chunks) >= 2:
+        joined = b"".join(quoted_chunks)
+        # Vérifier qu'il ne s'agit pas de simple texte alphabétique court
+        if len(joined) >= 64:
+            decoded = _try_decode_b64_bytes(joined)
+            if decoded and decoded not in seen_payloads:
+                seen_payloads.add(decoded)
+                layers.append({"kind": "base64_concat", "chunks": len(quoted_chunks), "data": decoded})
+
+    # 2. Blobs Base64 autonomes (sur le fichier brut et sur la couche concaténée si présente)
+    sources = [("file", data)]
+    if layers:
+        sources.append(("base64_concat", layers[0]["data"]))
+    for src_kind, src_bytes in sources:
+        for m in _B64_STANDALONE_RE.finditer(src_bytes):
+            if len(layers) >= max_layers:
+                break
+            decoded = _try_decode_b64_bytes(m.group(0))
+            if decoded and decoded not in seen_payloads:
+                seen_payloads.add(decoded)
+                layers.append({"kind": f"base64_blob:{src_kind}", "chunks": 1, "data": decoded})
+        if len(layers) >= max_layers:
+            break
+
+    return layers
+
+
+def _compile_single_yara_file(yara_mod, rule_file: Path):
+    """Compile un fichier YARA avec support des externes standard et de `is__elf`."""
+    low = rule_file.name.lower()
+    if (
+        rule_file.is_symlink()
+        or low in ("index.yar", "index_w_mobile.yar")
+        or low.endswith(("_index.yar", "_index.yara"))
+    ):
+        return None
+    try:
+        src = rule_file.read_text(encoding="utf-8", errors="ignore")
+        if _IS_ELF_USAGE_RE.search(src) and not _IS_ELF_DEF_RE.search(src):
+            # Conserver les directives `import "..."` en tête avant la règle privée is__elf
+            lines = src.splitlines(keepends=True)
+            insert_at = 0
+            for idx, line in enumerate(lines):
+                stripped = line.strip()
+                if stripped.startswith("import "):
+                    insert_at = idx + 1
+            patched = "".join(lines[:insert_at]) + _IS_ELF_PRELUDE + "\n" + "".join(lines[insert_at:])
+            return yara_mod.compile(source=patched, externals=YARA_DEFAULT_EXTERNALS, includes=False)
+        return yara_mod.compile(filepath=str(rule_file), externals=YARA_DEFAULT_EXTERNALS, includes=False)
+    except (yara_mod.SyntaxError, yara_mod.Error, OSError):
+        return None
+
+
 def compile_yara_rules(rules_dir: str = "rules") -> tuple[list, int]:
     """
     Compile récursivement toutes les règles .yar/.yara d'un répertoire.
@@ -314,7 +463,9 @@ def compile_yara_rules(rules_dir: str = "rules") -> tuple[list, int]:
     if not rules_path.exists():
         return [], 0
 
-    all_rule_files = list(rules_path.rglob("*.yar")) + list(rules_path.rglob("*.yara"))
+    all_rule_files = sorted(
+        list(rules_path.rglob("*.yar")) + list(rules_path.rglob("*.yara"))
+    )
     if not all_rule_files:
         return [], 0
 
@@ -323,12 +474,81 @@ def compile_yara_rules(rules_dir: str = "rules") -> tuple[list, int]:
     compiled_rules = []
     skipped = 0
     for rule_file in all_rule_files:
-        try:
-            compiled = yara.compile(filepath=str(rule_file))
+        compiled = _compile_single_yara_file(yara, rule_file)
+        if compiled is not None:
             compiled_rules.append(compiled)
-        except (yara.SyntaxError, yara.Error):
+        else:
             skipped += 1
     return compiled_rules, skipped
+
+
+def _build_yara_match_externals(filepath: str) -> dict:
+    p = Path(filepath)
+    return {
+        **YARA_DEFAULT_EXTERNALS,
+        "filename": p.name,
+        "filepath": str(filepath),
+        "extension": p.suffix.lower(),
+    }
+
+
+def scan_bytes_with_yara(
+    data: bytes,
+    compiled_rules: list,
+    filename: str = "",
+    filepath: str = "",
+    extension: str = "",
+    timeout_per_rule: int = 5,
+    decode_base64: bool = True,
+) -> dict:
+    """
+    Scanne un buffer binaire en mémoire avec des règles YARA compilées.
+    Exécute aussi une passe de décodage Base64 statique sur les scripts avant scan.
+    """
+    ext = (extension or Path(filename).suffix).lower()
+    match_externals = {
+        **YARA_DEFAULT_EXTERNALS,
+        "filename": filename,
+        "filepath": filepath or filename,
+        "extension": ext,
+    }
+    all_matches: list[dict] = []
+    seen_keys: set[tuple[str, str, str]] = set()
+
+    targets: list[tuple[str, bytes]] = [("raw", data)]
+    decoded_layers: list[dict] = []
+    if decode_base64:
+        decoded_layers = extract_decoded_script_layers(data, extension=ext)
+        for idx, layer in enumerate(decoded_layers):
+            targets.append((f"decoded:{layer['kind']}#{idx}", layer["data"]))
+
+    for layer_label, target_bytes in targets:
+        for compiled in compiled_rules:
+            try:
+                matches = compiled.match(
+                    data=target_bytes,
+                    externals=match_externals,
+                    timeout=timeout_per_rule,
+                )
+                for m in matches:
+                    key = (m.rule, m.namespace, layer_label)
+                    if key in seen_keys:
+                        continue
+                    seen_keys.add(key)
+                    entry = {"rule": m.rule, "namespace": m.namespace, "tags": m.tags}
+                    if layer_label != "raw":
+                        entry["layer"] = layer_label
+                    all_matches.append(entry)
+            except Exception:
+                pass
+
+    return {
+        "matches": all_matches,
+        "decoded_layers": [
+            {"kind": l["kind"], "chunks": l["chunks"], "size_bytes": len(l["data"])}
+            for l in decoded_layers
+        ],
+    }
 
 
 def _yara_scan(
@@ -338,10 +558,15 @@ def _yara_scan(
 ) -> dict:
     """
     Scan YARA — charge récursivement toutes les règles .yar/.yara des sous-dossiers.
-    Compilation robuste : chaque fichier est compilé individuellement,
-    les fichiers invalides sont ignorés (pas de crash global).
+    Inclut une passe de décodage Base64 statique sur les scripts avant scan.
     """
-    result = {"scanned": False, "matches": [], "rules_loaded": 0, "rules_skipped": 0}
+    result = {
+        "scanned": False,
+        "matches": [],
+        "rules_loaded": 0,
+        "rules_skipped": 0,
+        "decoded_layers": [],
+    }
 
     try:
         if precompiled_yara is not None:
@@ -360,17 +585,18 @@ def _yara_scan(
         else:
             log.info("📋 YARA : %d fichiers de règles chargés", len(compiled_rules))
 
-        # Scanner avec chaque ensemble de règles compilées
-        all_matches = []
-        for compiled in compiled_rules:
-            try:
-                matches = compiled.match(filepath)
-                for m in matches:
-                    all_matches.append(
-                        {"rule": m.rule, "namespace": m.namespace, "tags": m.tags}
-                    )
-            except Exception:
-                pass  # Ignorer les erreurs de match (ex: fichier trop gros)
+        p = Path(filepath)
+        file_data = p.read_bytes()
+        scan_out = scan_bytes_with_yara(
+            data=file_data,
+            compiled_rules=compiled_rules,
+            filename=p.name,
+            filepath=str(filepath),
+            extension=p.suffix.lower(),
+            decode_base64=True,
+        )
+        all_matches = scan_out["matches"]
+        result["decoded_layers"] = scan_out["decoded_layers"]
 
         result["scanned"] = True
         result["matches"] = all_matches
@@ -443,7 +669,7 @@ async def analyze_file(
 
     result = {
         "meta": {
-            "tool": "bt-knife",
+            "tool": "donzark",
             "version": "1.0.0",
             "scan_date": datetime.now(timezone.utc).isoformat(),
         },

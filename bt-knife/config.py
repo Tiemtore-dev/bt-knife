@@ -24,6 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent
 _env_candidates = [
     Path.cwd() / ".env",
     BASE_DIR / ".env",
+    Path.home() / ".donzark.env",
     Path.home() / ".bt-knife.env",
     Path.home() / ".env",
 ]
@@ -103,7 +104,7 @@ class MLConfig:
 class CacheConfig:
     """Configuration du cache SQLite."""
     enabled: bool = True
-    db_path: str = "bt-knife.db"
+    db_path: str = "donzark.db"
     ttl_vt: int = 3600          # 1h pour VirusTotal
     ttl_domain: int = 86400     # 24h pour les domaines
     ttl_default: int = 3600     # 1h par défaut
@@ -115,7 +116,7 @@ class OutputConfig:
     format: str = "terminal"    # terminal | json | html
     file: str = ""
     log_level: str = "INFO"
-    log_file: str = "bt-knife.log"
+    log_file: str = "donzark.log"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -186,7 +187,7 @@ class Config:
         # ── Cache ────────────────────────────────────────────────────────
         config.cache = CacheConfig(
             enabled=_bool(os.getenv("CACHE_ENABLED"), default=True),
-            db_path=os.getenv("CACHE_DB_PATH", "bt-knife.db"),
+            db_path=os.getenv("CACHE_DB_PATH", "donzark.db"),
             ttl_vt=_int(os.getenv("CACHE_TTL_VT"), default=3600),
             ttl_domain=_int(os.getenv("CACHE_TTL_DOMAIN"), default=86400),
             ttl_default=_int(os.getenv("CACHE_TTL_DEFAULT"), default=3600),
@@ -197,7 +198,7 @@ class Config:
             format=os.getenv("OUTPUT_FORMAT", "terminal"),
             file=os.getenv("OUTPUT_FILE", ""),
             log_level=os.getenv("LOG_LEVEL", "INFO"),
-            log_file=os.getenv("LOG_FILE", "bt-knife.log"),
+            log_file=os.getenv("LOG_FILE", "donzark.log"),
         )
 
         return config

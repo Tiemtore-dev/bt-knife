@@ -48,6 +48,84 @@ class MetaDefenderSource(BaseSource):
 
         return verdict, f"{total_detected}/{total_avs}", ratio
 
+    _BENIGN_ASSESSMENTS = frozenset({
+        "",
+        "clean",
+        "unknown",
+        "trustworthy",
+        "benign",
+        "safe",
+        "none",
+        "unrated",
+        "not found",
+        "no threat",
+        "no threats",
+        "whitelisted",
+    })
+    _STRONG_THREAT_KEYWORDS = (
+        "malware",
+        "malicious",
+        "phishing",
+        "botnet",
+        "ransomware",
+        "trojan",
+        "exploit",
+        "c&c",
+        "c2",
+        "blacklisted",
+    )
+
+    def _evaluate_lookup_sources(self, sources: list[dict]) -> tuple[str, str, float]:
+        """Évalue les résultats `lookup_results.sources` de MetaDefender (URL/IP/Domaine).
+
+        OPSWAT renvoie fréquemment `assessment: ""` (status 5 = non classé / aucune donnée)
+        ou `assessment: "trustworthy"` (status 0 = fiable). Seules les évaluations
+        explicitement menaçantes (ou statuts 1/2/8 sans label bénin) comptent comme détections.
+        """
+        if not sources:
+            return "UNKNOWN", "0 sources", 0.0
+
+        detected: list[tuple[str, str]] = []
+        clean_count = 0
+
+        for src in sources:
+            assessment = str(src.get("assessment") or "").strip().lower()
+            status = src.get("status")
+            provider = str(src.get("provider") or "source").strip()
+
+            is_benign_label = assessment in self._BENIGN_ASSESSMENTS
+            is_threat_status = status in (1, 2, 8) and not (assessment and is_benign_label)
+            is_threat_label = bool(assessment) and not is_benign_label
+
+            if is_threat_label or is_threat_status:
+                detected.append((provider, assessment or f"status={status}"))
+            elif status == 0 or assessment in (
+                "clean",
+                "trustworthy",
+                "benign",
+                "safe",
+                "whitelisted",
+                "no threat",
+                "no threats",
+            ):
+                clean_count += 1
+
+        total = len(sources)
+        if detected:
+            ratio = len(detected) / max(total, 1)
+            has_strong = any(
+                any(kw in label for kw in self._STRONG_THREAT_KEYWORDS)
+                for _, label in detected
+            )
+            verdict = "MALICIOUS" if (len(detected) >= 2 or has_strong) else "SUSPICIOUS"
+            providers = ", ".join(p for p, _ in detected[:3])
+            return verdict, f"{len(detected)}/{total} sources ({providers})", ratio
+
+        if clean_count > 0:
+            return "CLEAN", f"0/{total} sources", 0.0
+
+        return "UNKNOWN", f"0/{total} (non classé)", 0.0
+
     async def check_url(self, url: str) -> SourceResult:
         """Vérifie une URL sur MetaDefender."""
         start = time.time()
@@ -64,14 +142,13 @@ class MetaDefenderSource(BaseSource):
 
         lookup_results = data.get("lookup_results", {})
         sources = lookup_results.get("sources", [])
-        detected = [s for s in sources if s.get("assessment", "").lower() in ("phishing", "malware", "suspicious")]
+        verdict, detections, score = self._evaluate_lookup_sources(sources)
 
-        verdict = "MALICIOUS" if detected else "CLEAN"
         return SourceResult(
             source_name=self.name, enabled=True,
             verdict=verdict,
-            score=len(detected) / max(len(sources), 1),
-            detections=f"{len(detected)}/{len(sources)} sources",
+            score=score,
+            detections=detections,
             raw={"sources": sources},
             response_time_ms=elapsed,
         )
@@ -122,14 +199,13 @@ class MetaDefenderSource(BaseSource):
         geo = data.get("geo_info", {})
         lookup = data.get("lookup_results", {})
         sources = lookup.get("sources", [])
-        detected = [s for s in sources if s.get("assessment", "").lower() != "clean"]
+        verdict, detections, score = self._evaluate_lookup_sources(sources)
 
-        verdict = "MALICIOUS" if detected else "CLEAN"
         return SourceResult(
             source_name=self.name, enabled=True,
             verdict=verdict,
-            score=len(detected) / max(len(sources), 1),
-            detections=f"{len(detected)}/{len(sources)} sources",
+            score=score,
+            detections=detections,
             raw={"geo_info": geo, "sources": sources},
             response_time_ms=elapsed,
         )
@@ -149,14 +225,13 @@ class MetaDefenderSource(BaseSource):
 
         lookup = data.get("lookup_results", {})
         sources = lookup.get("sources", [])
-        detected = [s for s in sources if s.get("assessment", "").lower() != "clean"]
+        verdict, detections, score = self._evaluate_lookup_sources(sources)
 
-        verdict = "MALICIOUS" if detected else "CLEAN"
         return SourceResult(
             source_name=self.name, enabled=True,
             verdict=verdict,
-            score=len(detected) / max(len(sources), 1),
-            detections=f"{len(detected)}/{len(sources)} sources",
+            score=score,
+            detections=detections,
             raw={"sources": sources},
             response_time_ms=elapsed,
         )

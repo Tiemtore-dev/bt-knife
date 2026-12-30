@@ -1,7 +1,7 @@
 """
 ml/features.py — Extraction de features pour le modèle ML.
 ═══════════════════════════════════════════════════════════
-Adapté de Prediction_URL.py — collecte les 25 features pour le
+Adapté de archive/Prediction_URL.py — collecte les 25 features pour le
 classificateur LightGBM d'URLs malveillantes.
 """
 

@@ -1,0 +1,31 @@
+title: Tunna HTTP Tunneling Activity in Web Logs
+id: 7a3f5c92-8b4e-4d1a-9e2c-3f6a8b0d1e42
+status: experimental
+description: Detects Tunna HTTP tunneling requests (e.g. RDP/TCP forwarding over HTTP via ASPX/PHP/JSP webshells) using the characteristic proxy&port=...&ip=... query parameters.
+references:
+    - https://github.com/SECFORCE/Tunna
+    - https://attack.mitre.org/techniques/T1572/
+author: Donzark
+date: 2026-12-30
+tags:
+    - attack.command-and-control
+    - attack.t1572
+    - attack.lateral-movement
+    - attack.t1021.001
+logsource:
+    category: webserver
+detection:
+    selection_tunna_init:
+        cs-uri-query|contains|all:
+            - 'proxy&port='
+            - '&ip='
+    selection_tunna_ext:
+        cs-uri-stem|endswith:
+            - '/conn.aspx'
+            - '/conn.php'
+            - '/conn.jsp'
+        cs-uri-query: 'proxy'
+    condition: selection_tunna_init or selection_tunna_ext
+falsepositives:
+    - Custom reverse-proxy endpoints using identical query parameter names or filenames
+level: high

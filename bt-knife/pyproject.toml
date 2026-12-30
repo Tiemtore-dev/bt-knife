@@ -3,14 +3,14 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bt-knife"
-version = "1.0.0"
-description = "Blue Team Knife — Couteau suisse défensif pour l'analyse de menaces"
+name = "donzark"
+version = "2.0.0"
+description = "Donzark (ex bt-knife) — Local-first Blue Team SOC Platform (TI, YARA, Snort, Sigma, UEBA/RBA)"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-    {name = "bt-knife Team"},
+    {name = "Donzark Team"},
 ]
 keywords = ["threat-intelligence", "blue-team", "cybersecurity", "ioc-analysis", "yara", "sigma"]
 classifiers = [
@@ -57,13 +57,15 @@ dev = [
 ]
 
 [project.scripts]
+donzark = "main:main"
+donzark-api = "api.app:run_cli"
 bt-knife = "main:main"
 bt-knife-api = "api.app:run_cli"
 
 [project.urls]
-Homepage = "https://github.com/votre-org/bt-knife"
-Repository = "https://github.com/votre-org/bt-knife"
-Issues = "https://github.com/votre-org/bt-knife/issues"
+Homepage = "https://github.com/Tiemtore-dev/bt-knife"
+Repository = "https://github.com/Tiemtore-dev/bt-knife"
+Issues = "https://github.com/Tiemtore-dev/bt-knife/issues"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

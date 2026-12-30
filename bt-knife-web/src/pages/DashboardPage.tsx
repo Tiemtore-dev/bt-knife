@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import {
   Activity,
+  BrainCircuit,
   Cpu,
   Database,
   FileSearch,
-  GitBranch,
   Globe,
   History,
   Network,
@@ -16,7 +16,7 @@ import {
 import { api } from "../api/client";
 import type { GenericAnalysisResult, HistorySummaryItem, PlatformStatus } from "../types/btknife";
 import { ResultHeaderAndSources } from "../components/ResultHeaderAndSources";
-import { Button, ErrorAlert, RiskBadge, StatCard } from "../components/ui";
+import { Button, ErrorAlert, RiskBadge } from "../components/ui";
 
 export type AppRoute =
   | "dashboard"
@@ -24,7 +24,7 @@ export type AppRoute =
   | "files"
   | "pcap"
   | "logs"
-  | "reconstruct"
+  | "behavioral"
   | "netmon"
   | "settings";
 
@@ -95,24 +95,33 @@ export function DashboardPage({
   };
 
   const quickNav = [
-    { route: "analyzer" as const, label: "Analyseur IOC", desc: "URL, IP, Domaine, Hash, Email, CVE, Bulk", icon: Globe },
+    { route: "analyzer" as const, label: "Analyseur IOC", desc: "IP, Domaine, Hash, CVE, Bulk", icon: Globe },
     { route: "files" as const, label: "Fichiers & YARA", desc: "Hashes, PE/PDF/Office, entropie, 2 000+ règles YARA", icon: FileSearch },
     { route: "pcap" as const, label: "PCAP & Snort IDS", desc: "Conversations réseau, DNS/HTTP, 7 448 règles Snort", icon: Network },
-    { route: "logs" as const, label: "Logs & Sigma", desc: "Extraction Rust mmap + 3 564 règles SigmaHQ", icon: ScrollText },
-    { route: "reconstruct" as const, label: "Kill Chain MITRE", desc: "Corrélation PCAP + logs + timeline ATT&CK", icon: GitBranch },
+    { route: "logs" as const, label: "Logs & Sigma", desc: "Extraction Rust mmap + 3 684 règles SigmaHQ", icon: ScrollText },
+    { route: "behavioral" as const, label: "Comportement (UEBA)", desc: "Profils par entité, ML individuel, RBA & Sigma", icon: BrainCircuit },
     { route: "netmon" as const, label: "NetMon & Watch", desc: "Connexions actives, historique & surveillance continue", icon: Activity },
   ];
 
   return (
     <div className="stack-lg">
-      <div className="split">
-        <div className="stack" style={{ gap: "0.25rem" }}>
-          <h1 style={{ fontSize: "var(--text-2xl)", fontWeight: 700, margin: 0 }}>
-            Tableau de bord bt-knife
-          </h1>
-          <p style={{ margin: 0, color: "var(--color-fg-muted)", fontSize: "var(--text-sm)" }}>
-            Console d&apos;investigation Blue Team pilotée par l&apos;API REST FastAPI et les moteurs Rust.
-          </p>
+      <div className="card split" style={{ padding: "1.25rem 1.5rem" }}>
+        <div className="cluster" style={{ gap: "1rem", alignItems: "center", flexWrap: "nowrap" }}>
+          <img
+            src="/donzark-logo.png"
+            alt="Donzark"
+            width={48}
+            height={48}
+            style={{ flexShrink: 0, objectFit: "contain" }}
+          />
+          <div className="stack" style={{ gap: "0.2rem", minWidth: 0 }}>
+            <h1 style={{ fontSize: "var(--text-2xl)", fontWeight: 700, margin: 0, letterSpacing: "-0.02em" }}>
+              Donzark
+            </h1>
+            <p style={{ margin: 0, color: "var(--color-fg-muted)", fontSize: "var(--text-sm)" }}>
+              Investigation SOC locale — signatures connues (TI, YARA, Snort, Sigma) et détection comportementale UEBA + RBA.
+            </p>
+          </div>
         </div>
 
         <Button
@@ -131,83 +140,105 @@ export function DashboardPage({
 
       {!status && loading && !error && (
         <div className="stack-lg" aria-busy="true" aria-label="Chargement des indicateurs">
+          <div className="skeleton" style={{ blockSize: "6rem" }} />
           <div className="auto-grid">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="skeleton" style={{ blockSize: "6.5rem" }} />
+              <div key={i} className="skeleton" style={{ blockSize: "6rem" }} />
             ))}
           </div>
-          <div className="auto-grid">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="skeleton" style={{ blockSize: "6.25rem" }} />
-            ))}
-          </div>
-          <div className="skeleton" style={{ blockSize: "8.5rem" }} />
         </div>
       )}
 
       {status && (
         <>
-          <div className="auto-grid">
-            <StatCard
-              label="Sources TI actives"
-              value={`${status.sources_enabled_count} / ${status.sources_total}`}
-              hint={status.offline ? "Mode hors-ligne actif" : "Mode en ligne"}
-              icon={<ShieldCheck size={18} />}
-            />
-            <StatCard
-              label="Moteur Sigma"
-              value={status.engines.sigma.loaded}
-              hint={status.engines.sigma.status}
-              icon={<ScrollText size={18} />}
-            />
-            <StatCard
-              label="Moteur Snort IDS"
-              value={status.engines.snort.loaded}
-              hint={status.engines.snort.status}
-              icon={<Network size={18} />}
-            />
-            <StatCard
-              label="Règles YARA"
-              value={status.engines.yara.loaded}
-              hint={status.engines.yara.status}
-              icon={<FileSearch size={18} />}
-            />
-            <StatCard
-              label="Moteur ML LightGBM"
-              value={status.ml.enabled ? "Activé" : "Désactivé"}
-              hint={`Seuil ${status.ml.threshold} · ${status.ml.model_present ? "modèle prêt" : "téléchargement auto"}`}
-              icon={<Cpu size={18} />}
-            />
-            <StatCard
-              label="Cache SQLite & Mémoire"
-              value={`${Number(status.cache.sqlite?.total_entries ?? 0)} / ${status.cache.memory.valid}`}
-              hint="Entrées SQLite / RAM valides"
-              icon={<Database size={18} />}
-            />
+          <div className="kpi-strip" role="region" aria-label="Indicateurs des moteurs">
+            <div className="kpi-cell">
+              <span className="cluster" style={{ gap: "0.4rem", fontSize: "var(--text-xs)", color: "var(--color-fg-muted)", fontWeight: 600 }}>
+                <ShieldCheck size={14} style={{ color: "var(--color-success)" }} aria-hidden="true" />
+                Sources TI
+              </span>
+              <span className="kpi-cell-value tabular-nums">{status.sources_enabled_count} / {status.sources_total}</span>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>{status.offline ? "Hors-ligne" : "En ligne"}</span>
+            </div>
+            <div className="kpi-cell">
+              <span className="cluster" style={{ gap: "0.4rem", fontSize: "var(--text-xs)", color: "var(--color-fg-muted)", fontWeight: 600 }}>
+                <ScrollText size={14} style={{ color: "var(--color-brand)" }} aria-hidden="true" />
+                SigmaHQ
+              </span>
+              <span className="kpi-cell-value tabular-nums">{status.engines.sigma.loaded.toLocaleString("fr-FR")}</span>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>filtrage logsource strict</span>
+            </div>
+            <div className="kpi-cell">
+              <span className="cluster" style={{ gap: "0.4rem", fontSize: "var(--text-xs)", color: "var(--color-fg-muted)", fontWeight: 600 }}>
+                <Network size={14} style={{ color: "var(--color-accent)" }} aria-hidden="true" />
+                Snort IDS
+              </span>
+              <span className="kpi-cell-value tabular-nums">{status.engines.snort.loaded.toLocaleString("fr-FR")}</span>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>Emerging Threats</span>
+            </div>
+            <div className="kpi-cell">
+              <span className="cluster" style={{ gap: "0.4rem", fontSize: "var(--text-xs)", color: "var(--color-fg-muted)", fontWeight: 600 }}>
+                <FileSearch size={14} style={{ color: "var(--color-ueba)" }} aria-hidden="true" />
+                YARA
+              </span>
+              <span className="kpi-cell-value tabular-nums">{status.engines.yara.loaded.toLocaleString("fr-FR")}</span>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>moteur natif Rust</span>
+            </div>
+            <div className="kpi-cell">
+              <span className="cluster" style={{ gap: "0.4rem", fontSize: "var(--text-xs)", color: "var(--color-fg-muted)", fontWeight: 600 }}>
+                <Cpu size={14} style={{ color: "var(--color-info)" }} aria-hidden="true" />
+                Phishing ML
+              </span>
+              <span className="kpi-cell-value">{status.ml.enabled ? "Actif" : "Off"}</span>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>seuil {status.ml.threshold}</span>
+            </div>
+            <div className="kpi-cell" style={{ borderInlineEnd: 0 }}>
+              <span className="cluster" style={{ gap: "0.4rem", fontSize: "var(--text-xs)", color: "var(--color-fg-muted)", fontWeight: 600 }}>
+                <Database size={14} aria-hidden="true" />
+                Cache
+              </span>
+              <span className="kpi-cell-value tabular-nums">{Number(status.cache.sqlite?.total_entries ?? 0)} / {status.cache.memory.valid}</span>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>SQLite / RAM</span>
+            </div>
           </div>
 
           <section aria-labelledby="quick-actions-heading" className="stack">
-            <h2 id="quick-actions-heading" style={{ fontSize: "var(--text-lg)", fontWeight: 600, margin: 0 }}>
-              Modules d&apos;analyse
+            <h2 id="quick-actions-heading" style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0, color: "var(--color-fg-muted)" }}>
+              Modules d&apos;investigation
             </h2>
             <div className="auto-grid">
               {quickNav.map((item) => {
                 const Icon = item.icon;
+                const isUeba = item.route === "behavioral";
                 return (
                   <button
                     key={item.route}
                     type="button"
                     onClick={() => onNavigate(item.route)}
-                    className="card stack"
-                    style={{ textAlign: "start", cursor: "pointer", gap: "0.5rem", justifyContent: "flex-start" }}
+                    className="launcher-card"
                   >
-                    <div className="cluster" style={{ color: "var(--color-accent)" }}>
-                      <Icon size={18} aria-hidden="true" />
-                      <span style={{ fontWeight: 600, color: "var(--color-fg)" }}>{item.label}</span>
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        inlineSize: "2.1rem",
+                        blockSize: "2.1rem",
+                        borderRadius: "var(--radius-md)",
+                        background: isUeba ? "var(--color-ueba-subtle)" : "var(--color-surface-2)",
+                        color: isUeba ? "var(--color-ueba)" : "var(--color-accent)",
+                      }}
+                    >
+                      <Icon size={17} aria-hidden="true" />
                     </div>
-                    <span style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)" }}>
-                      {item.desc}
-                    </span>
+                    <div className="stack" style={{ gap: "0.2rem" }}>
+                      <span style={{ fontWeight: 600, fontSize: "var(--text-sm)", color: "var(--color-fg)" }}>
+                        {item.label}
+                      </span>
+                      <span style={{ fontSize: "var(--text-xs)", color: "var(--color-fg-muted)", lineHeight: 1.4 }}>
+                        {item.desc}
+                      </span>
+                    </div>
                   </button>
                 );
               })}
@@ -216,11 +247,11 @@ export function DashboardPage({
 
           <section aria-labelledby="sources-overview-heading" className="card stack">
             <div className="split">
-              <h2 id="sources-overview-heading" style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-                État des 12 sources Threat Intelligence
+              <h2 id="sources-overview-heading" style={{ fontSize: "var(--text-sm)", fontWeight: 600, margin: 0 }}>
+                Disponibilité des 12 sources Threat Intelligence
               </h2>
               <Button size="sm" variant="ghost" onClick={() => onNavigate("settings")}>
-                Configurer les clés API
+                Configurer les clés
               </Button>
             </div>
             <div className="cluster">

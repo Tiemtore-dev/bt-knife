@@ -1,32 +1,3 @@
-rule Windows_Trojan_Winos_464b8a2e {
-    meta:
-        author = "Elastic Security"
-        id = "464b8a2e-851c-45eb-89fe-ea265b01514a"
-        fingerprint = "e626d858981a4f44d63d61f124413e617e1b63755b10dd3089805758bc809b01"
-        creation_date = "2025-05-08"
-        last_modified = "2025-05-27"
-        threat_name = "Windows.Trojan.Winos"
-        reference_sample = "ea57f741eeb76fb77cd84fbb1ff7b33d00772b751d20cbc0ce8dc3278db141af"
-        severity = 100
-        arch_context = "x86, arm64"
-        scan_context = "file, memory"
-        license = "Elastic License v2"
-        os = "windows"
-    strings:
-        $a1 = "CLSID\\{%.8X-%.4X-%.4X-%.2X%.2X-%.2X%.2X%.2X%.2X%.2X%.2X}" wide fullword
-        $a2 = "d33f351a4aeea5e608853d1a56661059" wide fullword
-        $a3 = "%s-%04d%02d%02d-%02d%02d%02d.dmp" wide fullword
-        $a4 = "Windows\\System32\\tracerpt.exe" wide fullword
-        $a5 = "Software\\Tencent\\Plugin\\VAS" wide fullword
-        $a6 = "onlyloadinmyself" wide fullword
-        $a7 = "IpDatespecial" wide fullword
-        $a8 = "IpDates_info" wide fullword
-        $a9 = "Console\\0" wide fullword
-        $a10 = "Console\\1" wide fullword
-    condition:
-        4 of them
-}
-
 rule Windows_Trojan_Winos_a60d5880 {
     meta:
         author = "Elastic Security"
@@ -52,5 +23,34 @@ rule Windows_Trojan_Winos_a60d5880 {
         $a8 = { C1 E0 05 8B 4C 24 ?? C1 E9 1B 0? C? 69 C0 23 BB D9 44 89 44 24 ?? 8B 44 24 ?? C1 E8 0B }
     condition:
         4 of them
+}
+
+rule Windows_Trojan_Winos_8da8c378 {
+    meta:
+        author = "Elastic Security"
+        id = "8da8c378-6594-439f-9ad8-8323564c07d2"
+        fingerprint = "b17624486cd5f605e8c261b3d49e8f347ad7fe2b1fd82410f1d9517a80b588c8"
+        creation_date = "2026-03-25"
+        last_modified = "2026-05-05"
+        threat_name = "Windows.Trojan.Winos"
+        reference_sample = "014ef95c17d2cca28356ce51366d9927e4db4c706fa3c2cf1b6bb284dc9722d1"
+        severity = 100
+        arch_context = "x86"
+        scan_context = "file, memory"
+        license = "Elastic License v2"
+        os = "windows"
+    strings:
+        $a0 = "[CmdHandler] cmdUsdtHijackStart failed. bufferSize=" fullword
+        $a1 = "[CmdHandler] Error in USDT hijack thread:" fullword
+        $a2 = "[CmdHandler] heart beat failed. re-online" fullword
+        $a3 = "[CmdHandler] maybe is not root plugin." fullword
+        $a4 = "[CmdHandler] received re-online command from console." fullword
+        $a5 = "Received dup connection command from console, The progress will dup connection." fullword
+        $a6 = "[CmdHandler] failed to allocate memory for token user information." fullword
+        $a7 = "handle cmdExecuteCommand failed. bufferSize=" fullword
+        $a8 = "[KeyboardRecord] Failed to disable offline keyboard" fullword
+        $a9 = ".?AVKeyboardRecord@@" fullword
+    condition:
+        5 of them
 }
 

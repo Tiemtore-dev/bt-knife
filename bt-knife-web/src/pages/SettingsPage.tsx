@@ -15,7 +15,6 @@ export function SettingsPage({
   const [sources, setSources] = useState<SourceConfigStatus[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [keyDraft, setKeyDraft] = useState("");
-  const [timeoutVal, setTimeoutVal] = useState(10);
   const [mlEnabled, setMlEnabled] = useState(true);
   const [offlineVal, setOfflineVal] = useState(false);
   const [rulesJob, setRulesJob] = useState<BackgroundJob | null>(null);
@@ -30,7 +29,6 @@ export function SettingsPage({
       const [st, cfg] = await Promise.all([api.getStatus(), api.getSourcesConfig()]);
       setStatus(st);
       setSources(cfg.sources);
-      setTimeoutVal(st.timeout);
       setMlEnabled(st.ml.enabled);
       setOfflineVal(st.offline);
     } catch (e) {
@@ -68,7 +66,6 @@ export function SettingsPage({
       const res = await api.updateGlobalSettings({
         offline: offlineVal,
         ml_enabled: mlEnabled,
-        timeout: timeoutVal,
       });
       onGlobalOfflineChange(res.offline);
       onStatusMessage("Paramètres globaux enregistrés.");
@@ -132,18 +129,6 @@ export function SettingsPage({
           <label className="cluster" style={{ cursor: "pointer" }}>
             <input type="checkbox" checked={mlEnabled} onChange={(e) => setMlEnabled(e.target.checked)} />
             <span>Scoring ML LightGBM pour les URLs</span>
-          </label>
-          <label className="cluster">
-            <span>Timeout par source (s) :</span>
-            <input
-              type="number"
-              min={1}
-              max={120}
-              value={timeoutVal}
-              onChange={(e) => setTimeoutVal(Number(e.target.value) || 10)}
-              className="input"
-              style={{ inlineSize: "5.5rem", minBlockSize: "var(--control-sm)" }}
-            />
           </label>
         </div>
         <div>

@@ -78,9 +78,97 @@ enum SelectionMatcher {
         has_endswith: bool,
         has_all: bool,
         has_re: bool,
+        has_cidr: bool,
+        has_windash: bool,
         compiled_regexes: Vec<Regex>,
         wildcard_regexes: Vec<Option<Regex>>,
+        cidrs: Vec<CidrRange>,
     },
+}
+
+#[derive(Debug, Clone)]
+enum CidrRange {
+    V4 { network: u32, mask: u32 },
+    V6 { network: u128, mask: u128 },
+}
+
+impl CidrRange {
+    fn parse(s: &str) -> Option<Self> {
+        let s = s.trim();
+        let (addr_str, prefix_len) = match s.split_once('/') {
+            Some((a, p)) => (a, p.parse::<u8>().ok()?),
+            None => {
+                let ip: std::net::IpAddr = s.parse().ok()?;
+                let p = if ip.is_ipv4() { 32 } else { 128 };
+                (s, p)
+            }
+        };
+        let ip: std::net::IpAddr = addr_str.parse().ok()?;
+        match ip {
+            std::net::IpAddr::V4(v4) => {
+                if prefix_len > 32 {
+                    return None;
+                }
+                let mask = if prefix_len == 0 {
+                    0
+                } else {
+                    u32::MAX << (32 - prefix_len)
+                };
+                Some(CidrRange::V4 {
+                    network: u32::from(v4) & mask,
+                    mask,
+                })
+            }
+            std::net::IpAddr::V6(v6) => {
+                if prefix_len > 128 {
+                    return None;
+                }
+                let mask = if prefix_len == 0 {
+                    0
+                } else {
+                    u128::MAX << (128 - prefix_len)
+                };
+                Some(CidrRange::V6 {
+                    network: u128::from(v6) & mask,
+                    mask,
+                })
+            }
+        }
+    }
+
+    fn contains(&self, actual: &str) -> bool {
+        let Ok(ip) = actual.trim().parse::<std::net::IpAddr>() else {
+            return false;
+        };
+        match (self, ip) {
+            (CidrRange::V4 { network, mask }, std::net::IpAddr::V4(v4)) => {
+                (u32::from(v4) & *mask) == *network
+            }
+            (CidrRange::V6 { network, mask }, std::net::IpAddr::V6(v6)) => {
+                (u128::from(v6) & *mask) == *network
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Dé-échappe les séquences Sigma `\*`, `\?` et `\\` en conservant les chemins Windows (`\cmd.exe`).
+fn unescape_sigma_value(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.peek() {
+                Some('*') | Some('?') | Some('\\') => {
+                    out.push(chars.next().unwrap());
+                }
+                _ => out.push(c),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// Représentation normalisée d'une ligne de log avant matching.
@@ -230,16 +318,163 @@ impl SigmaEngine {
             )));
         }
 
-        let content = fs::read_to_string(path)
-            .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Erreur lecture : {}", e)))?;
-
         let start = std::time::Instant::now();
 
-        let lines: Vec<&str> = content
-            .lines()
+        // ── Cas 1 : Windows Event Log binaire (.evtx) ───────────────────────
+        if log_common::is_evtx_file(path) {
+            let parsed = log_common::parse_evtx_events(path, max_lines)
+                .map_err(pyo3::exceptions::PyIOError::new_err)?;
+            let events_scanned = parsed.events.len();
+
+            let owned_events: Vec<(usize, String, HashMap<String, String>, HashMap<String, String>, LogSource)> =
+                parsed
+                    .events
+                    .into_iter()
+                    .enumerate()
+                    .map(|(idx, ev)| {
+                        let mut fields_lower = HashMap::with_capacity(ev.raw_fields.len());
+                        for (k, v) in &ev.raw_fields {
+                            fields_lower.insert(k.to_lowercase(), v.to_lowercase());
+                        }
+                        let mut fields_raw = HashMap::with_capacity(ev.raw_fields.len() + 4);
+                        for (k, v) in ev.raw_fields {
+                            fields_raw.insert(k.to_lowercase(), v);
+                        }
+                        apply_windows_field_aliases(&mut fields_lower, &mut fields_raw);
+                        let logsource = infer_json_logsource(&fields_lower);
+                        (idx + 1, ev.json_line, fields_lower, fields_raw, logsource)
+                    })
+                    .collect();
+
+            let chunk_size = 500;
+            let all_matches: Vec<(usize, Vec<(&SigmaRule, &str)>)> = owned_events
+                .par_chunks(chunk_size)
+                .flat_map(|chunk| {
+                    let mut chunk_matches = Vec::new();
+                    for (line_num, json_line, fields_lower, fields_raw, logsource) in chunk {
+                        let event = ParsedEvent {
+                            raw_line: json_line.as_str(),
+                            line_lower: json_line.to_lowercase(),
+                            logsource: logsource.clone(),
+                            json_fields: Some(fields_lower.clone()),
+                            json_fields_raw: Some(fields_raw.clone()),
+                            is_plain_text: false,
+                        };
+                        let mut line_matches = Vec::new();
+                        for rule in self.candidate_rules(&event.logsource) {
+                            if evaluate_rule(rule, &event) {
+                                line_matches.push((rule, json_line.as_str()));
+                            }
+                        }
+                        if !line_matches.is_empty() {
+                            chunk_matches.push((*line_num, line_matches));
+                        }
+                    }
+                    chunk_matches
+                })
+                .collect();
+
+            return build_scan_result(
+                py,
+                filepath,
+                self.rules.len(),
+                events_scanned,
+                "evtx",
+                parsed.corrupt_records,
+                parsed.truncated,
+                &all_matches,
+                start.elapsed().as_millis() as u64,
+            );
+        }
+
+        // ── Cas 2 : Logs texte (UTF-8 lossy pour ne jamais crasher) ────────
+        let raw_bytes = fs::read(path)
+            .map_err(|e| pyo3::exceptions::PyIOError::new_err(format!("Erreur lecture : {}", e)))?;
+        let content = String::from_utf8_lossy(&raw_bytes);
+        let raw_lines: Vec<&str> = content.lines().collect();
+
+        // ── Sous-cas 2a : IIS / W3C Extended Log Format (`#Fields: ...`) ────
+        if log_common::is_iis_w3c_log(&raw_lines) {
+            let mut active_fields: Vec<String> = Vec::new();
+            let mut w3c_rows: Vec<(usize, &str, HashMap<String, String>, HashMap<String, String>)> =
+                Vec::new();
+            let mut truncated = false;
+
+            for (idx, line) in raw_lines.iter().enumerate() {
+                let trimmed = line.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                if let Some(new_fields) = log_common::parse_w3c_fields_line(trimmed) {
+                    active_fields = new_fields;
+                    continue;
+                }
+                if trimmed.starts_with('#') {
+                    continue;
+                }
+                if w3c_rows.len() >= max_lines {
+                    truncated = true;
+                    break;
+                }
+                if let Some((lower, raw)) = log_common::parse_w3c_row(trimmed, &active_fields) {
+                    w3c_rows.push((idx + 1, *line, lower, raw));
+                }
+            }
+
+            let lines_scanned = w3c_rows.len();
+            let webserver_ls = LogSource {
+                product: None,
+                category: Some("webserver".to_string()),
+                service: None,
+            };
+            let chunk_size = 1000;
+            let all_matches: Vec<(usize, Vec<(&SigmaRule, &str)>)> = w3c_rows
+                .par_chunks(chunk_size)
+                .flat_map(|chunk| {
+                    let mut chunk_matches = Vec::new();
+                    for (line_num, line, lower, raw) in chunk {
+                        let event = ParsedEvent {
+                            raw_line: line,
+                            line_lower: line.to_lowercase(),
+                            logsource: webserver_ls.clone(),
+                            json_fields: Some(lower.clone()),
+                            json_fields_raw: Some(raw.clone()),
+                            is_plain_text: true,
+                        };
+                        let mut line_matches = Vec::new();
+                        for rule in self.candidate_rules(&event.logsource) {
+                            if evaluate_rule(rule, &event) {
+                                line_matches.push((rule, *line));
+                            }
+                        }
+                        if !line_matches.is_empty() {
+                            chunk_matches.push((*line_num, line_matches));
+                        }
+                    }
+                    chunk_matches
+                })
+                .collect();
+
+            return build_scan_result(
+                py,
+                filepath,
+                self.rules.len(),
+                lines_scanned,
+                "iis",
+                0,
+                truncated,
+                &all_matches,
+                start.elapsed().as_millis() as u64,
+            );
+        }
+
+        // ── Sous-cas 2b : Logs texte génériques / JSONL ─────────────────────
+        let lines: Vec<&str> = raw_lines
+            .into_iter()
             .filter(|l| !l.trim().is_empty())
-            .take(max_lines)
             .collect();
+        let truncated = lines.len() > max_lines;
+        let lines = if truncated { &lines[..max_lines] } else { &lines[..] };
 
         let lines_scanned = lines.len();
 
@@ -268,44 +503,72 @@ impl SigmaEngine {
             })
             .collect();
 
-        let result = PyDict::new(py);
-        result.set_item("file", filepath)?;
-        result.set_item("rules_loaded", self.rules.len())?;
-        result.set_item("lines_scanned", lines_scanned)?;
+        build_scan_result(
+            py,
+            filepath,
+            self.rules.len(),
+            lines_scanned,
+            "text",
+            0,
+            truncated,
+            &all_matches,
+            start.elapsed().as_millis() as u64,
+        )
+    }
+}
 
-        let mut total_matches = 0usize;
-        let mut summary_by_level: HashMap<String, usize> = HashMap::new();
-        let mut seen_rules = HashSet::new();
-        let alerts = pyo3::types::PyList::empty(py);
+#[allow(clippy::too_many_arguments)]
+fn build_scan_result(
+    py: Python,
+    filepath: &str,
+    rules_loaded: usize,
+    lines_scanned: usize,
+    source_format: &str,
+    corrupt_records: usize,
+    truncated: bool,
+    all_matches: &[(usize, Vec<(&SigmaRule, &str)>)],
+    scan_duration_ms: u64,
+) -> PyResult<Py<PyDict>> {
+    let result = PyDict::new(py);
+    result.set_item("file", filepath)?;
+    result.set_item("rules_loaded", rules_loaded)?;
+    result.set_item("lines_scanned", lines_scanned)?;
+    result.set_item("source_format", source_format)?;
+    result.set_item("corrupt_records", corrupt_records)?;
+    result.set_item("truncated", truncated)?;
 
-        for (line_num, matches) in &all_matches {
-            for (rule, sample_line) in matches {
-                total_matches += 1;
-                *summary_by_level.entry(rule.level.clone()).or_insert(0) += 1;
+    let mut total_matches = 0usize;
+    let mut summary_by_level: HashMap<String, usize> = HashMap::new();
+    let mut seen_rules = HashSet::new();
+    let alerts = pyo3::types::PyList::empty(py);
 
-                if seen_rules.insert(&rule.title) {
-                    let alert = PyDict::new(py);
-                    alert.set_item("rule", &rule.title)?;
-                    alert.set_item("id", &rule.id)?;
-                    alert.set_item("level", &rule.level)?;
-                    alert.set_item("description", &rule.description)?;
-                    alert.set_item("tags", &rule.tags)?;
-                    alert.set_item("falsepositives", &rule.falsepositives)?;
-                    alert.set_item("first_seen_line", line_num)?;
-                    let sample: String = sample_line.chars().take(200).collect();
-                    alert.set_item("sample_line", sample)?;
-                    alerts.append(alert)?;
-                }
+    for (line_num, matches) in all_matches {
+        for (rule, sample_line) in matches {
+            total_matches += 1;
+            *summary_by_level.entry(rule.level.clone()).or_insert(0) += 1;
+
+            if seen_rules.insert(&rule.title) {
+                let alert = PyDict::new(py);
+                alert.set_item("rule", &rule.title)?;
+                alert.set_item("id", &rule.id)?;
+                alert.set_item("level", &rule.level)?;
+                alert.set_item("description", &rule.description)?;
+                alert.set_item("tags", &rule.tags)?;
+                alert.set_item("falsepositives", &rule.falsepositives)?;
+                alert.set_item("first_seen_line", line_num)?;
+                let sample: String = sample_line.chars().take(240).collect();
+                alert.set_item("sample_line", sample)?;
+                alerts.append(alert)?;
             }
         }
-
-        result.set_item("total_matches", total_matches)?;
-        result.set_item("alerts", alerts)?;
-        result.set_item("summary_by_level", summary_by_level)?;
-        result.set_item("scan_duration_ms", start.elapsed().as_millis() as u64)?;
-
-        Ok(result.into())
     }
+
+    result.set_item("total_matches", total_matches)?;
+    result.set_item("alerts", alerts)?;
+    result.set_item("summary_by_level", summary_by_level)?;
+    result.set_item("scan_duration_ms", scan_duration_ms)?;
+
+    Ok(result.into())
 }
 
 impl SigmaEngine {
@@ -348,14 +611,15 @@ fn parse_event<'a>(line: &'a str) -> ParsedEvent<'a> {
         if let Ok(serde_json::Value::Object(map)) =
             serde_json::from_str::<serde_json::Value>(trimmed)
         {
-            let mut fields_lower: HashMap<String, String> = HashMap::with_capacity(map.len());
-            let mut fields_raw: HashMap<String, String> = HashMap::with_capacity(map.len());
+            let mut fields_lower: HashMap<String, String> = HashMap::with_capacity(map.len() + 4);
+            let mut fields_raw: HashMap<String, String> = HashMap::with_capacity(map.len() + 4);
             for (k, v) in &map {
                 let s = json_scalar_to_string(v);
                 let kl = k.to_lowercase();
                 fields_lower.insert(kl.clone(), s.to_lowercase());
                 fields_raw.insert(kl, s);
             }
+            apply_windows_field_aliases(&mut fields_lower, &mut fields_raw);
             let logsource = infer_json_logsource(&fields_lower);
             return ParsedEvent {
                 raw_line: line,
@@ -379,6 +643,52 @@ fn parse_event<'a>(line: &'a str) -> ParsedEvent<'a> {
     }
 }
 
+/// Normalise les alias standards Windows Security (4688) et PowerShell Classic (400/600/800)
+/// vers les noms de champs attendus par les règles SigmaHQ (`Image`, `ParentImage`, `Data`).
+fn apply_windows_field_aliases(
+    fields_lower: &mut HashMap<String, String>,
+    fields_raw: &mut HashMap<String, String>,
+) {
+    let channel = fields_lower.get("channel").map(String::as_str).unwrap_or("");
+    let eid = fields_lower.get("eventid").map(String::as_str).unwrap_or("");
+
+    if (channel == "security" || channel.contains("security-auditing")) && eid == "4688" {
+        if !fields_lower.contains_key("image") {
+            if let Some(v) = fields_lower.get("newprocessname").cloned() {
+                fields_lower.insert("image".to_string(), v);
+            }
+            if let Some(v) = fields_raw.get("newprocessname").cloned() {
+                fields_raw.insert("image".to_string(), v);
+            }
+        }
+        if !fields_lower.contains_key("parentimage") {
+            if let Some(v) = fields_lower.get("parentprocessname").cloned() {
+                fields_lower.insert("parentimage".to_string(), v);
+            }
+            if let Some(v) = fields_raw.get("parentprocessname").cloned() {
+                fields_raw.insert("parentimage".to_string(), v);
+            }
+        }
+        if !fields_lower.contains_key("processid") {
+            if let Some(v) = fields_lower.get("newprocessid").cloned() {
+                fields_lower.insert("processid".to_string(), v);
+            }
+            if let Some(v) = fields_raw.get("newprocessid").cloned() {
+                fields_raw.insert("processid".to_string(), v);
+            }
+        }
+    } else if channel == "windows powershell" {
+        if !fields_lower.contains_key("data") {
+            if let Some(v) = fields_lower.get("message").cloned() {
+                fields_lower.insert("data".to_string(), v);
+            }
+            if let Some(v) = fields_raw.get("message").cloned() {
+                fields_raw.insert("data".to_string(), v);
+            }
+        }
+    }
+}
+
 fn json_scalar_to_string(v: &serde_json::Value) -> String {
     match v {
         serde_json::Value::String(s) => s.clone(),
@@ -390,19 +700,10 @@ fn json_scalar_to_string(v: &serde_json::Value) -> String {
 }
 
 fn infer_json_logsource(fields: &HashMap<String, String>) -> LogSource {
-    // 1. Champs `product`/`category`/`service` explicites s'ils existent dans le JSON
-    let explicit_prod = fields.get("product").filter(|s| !s.is_empty()).cloned();
-    let explicit_cat = fields.get("category").filter(|s| !s.is_empty()).cloned();
-    let explicit_svc = fields.get("service").filter(|s| !s.is_empty()).cloned();
-    if explicit_prod.is_some() || explicit_cat.is_some() || explicit_svc.is_some() {
-        return LogSource {
-            product: explicit_prod,
-            category: explicit_cat,
-            service: explicit_svc,
-        };
-    }
-
-    // 2. Déduction Windows / Sysmon / PowerShell via `Channel` + `EventID`
+    // 1. Déduction prioritaire Windows / Sysmon / PowerShell via `Channel` + `EventID`.
+    // Les événements Windows/NXLog/Winlogbeat exposent nativement `Product` (nom PE de
+    // l'exécutable, ex. "Rubeus") et `Category` (sous-catégorie d'audit, ex. "Directory
+    // Service Access") qui ne correspondent PAS au `logsource` Sigma.
     if let Some(channel) = fields.get("channel") {
         let eid = fields.get("eventid").and_then(|s| s.parse::<u32>().ok());
         if channel.contains("sysmon") {
@@ -474,6 +775,68 @@ fn infer_json_logsource(fields: &HashMap<String, String>) -> LogSource {
                 service: Some("ntlm".to_string()),
             };
         }
+        let win_service = if channel.contains("taskscheduler") {
+            Some("taskscheduler")
+        } else if channel.contains("windows defender") {
+            Some("windefend")
+        } else if channel.contains("bits-client") {
+            Some("bits-client")
+        } else if channel.contains("wmi-activity") {
+            Some("wmi")
+        } else if channel.contains("dns-client") {
+            Some("dns-client")
+        } else if channel == "dns server" || channel.contains("dnsserver") {
+            Some("dns-server")
+        } else if channel.contains("smbclient") {
+            Some("smbclient")
+        } else if channel.contains("smbserver") {
+            Some("smbserver")
+        } else if channel.contains("security-mitigations") {
+            Some("security-mitigations")
+        } else if channel.contains("winrm") {
+            Some("winrm")
+        } else if channel.contains("ldap-client") {
+            Some("ldap")
+        } else if channel.contains("terminalservices-localsessionmanager") {
+            Some("terminalservices-localsessionmanager")
+        } else if channel.contains("terminalservices-remoteconnectionmanager") {
+            Some("terminalservices-remoteconnectionmanager")
+        } else if channel.contains("terminalservices-rdpclient") {
+            Some("terminalservices-rdpclient")
+        } else if channel.contains("windows firewall with advanced security") {
+            Some("firewall-as")
+        } else if channel.contains("codeintegrity/operational") {
+            Some("codeintegrity-operational")
+        } else if channel.contains("applocker") {
+            Some("applocker")
+        } else if channel.contains("printservice/admin") {
+            Some("printservice-admin")
+        } else if channel.contains("printservice/operational") {
+            Some("printservice-operational")
+        } else if channel.contains("driverframeworks-usermode") {
+            Some("driverframeworks-usermode")
+        } else if channel.contains("capi2") {
+            Some("capi2")
+        } else if channel.contains("certificateservicesclient-lifecycle-system") {
+            Some("certificateservicesclient-lifecycle-system")
+        } else if channel.contains("iis-configuration") {
+            Some("iis-configuration")
+        } else if channel.contains("openssh") {
+            Some("openssh")
+        } else if channel.contains("ms exchange") || channel == "ms exchange management" {
+            Some("msexchange-management")
+        } else if channel == "microsoft-windows-lsa/operational" || channel.contains("lsasrv") {
+            Some("lsa-server")
+        } else {
+            None
+        };
+        if let Some(svc) = win_service {
+            return LogSource {
+                product: Some("windows".to_string()),
+                category: None,
+                service: Some(svc.to_string()),
+            };
+        }
         if channel == "system" {
             return LogSource {
                 product: Some("windows".to_string()),
@@ -497,7 +860,7 @@ fn infer_json_logsource(fields: &HashMap<String, String>) -> LogSource {
         }
     }
 
-    // 3. Indices Windows JSON sans champ `Channel` explicite
+    // 2. Indices Windows JSON sans champ `Channel` explicite
     if fields.contains_key("eventid")
         && (fields.contains_key("hostname")
             || fields.contains_key("computer")
@@ -507,6 +870,18 @@ fn infer_json_logsource(fields: &HashMap<String, String>) -> LogSource {
             product: Some("windows".to_string()),
             category: None,
             service: None,
+        };
+    }
+
+    // 3. Champs `product`/`category`/`service` explicites en fallback pour les JSON synthétiques non-Windows
+    let explicit_prod = fields.get("product").filter(|s| !s.is_empty()).cloned();
+    let explicit_cat = fields.get("category").filter(|s| !s.is_empty()).cloned();
+    let explicit_svc = fields.get("service").filter(|s| !s.is_empty()).cloned();
+    if explicit_prod.is_some() || explicit_cat.is_some() || explicit_svc.is_some() {
+        return LogSource {
+            product: explicit_prod,
+            category: explicit_cat,
+            service: explicit_svc,
         };
     }
 
@@ -756,6 +1131,22 @@ fn compile_mapping_matchers(value: &serde_yaml::Value) -> Vec<SelectionMatcher> 
         let has_endswith = modifiers.iter().any(|m| m == "endswith");
         let has_all = modifiers.iter().any(|m| m == "all");
         let has_re = modifiers.iter().any(|m| m == "re");
+        let has_cidr = modifiers.iter().any(|m| m == "cidr");
+        let has_windash = modifiers.iter().any(|m| m == "windash");
+
+        let cidrs = if has_cidr {
+            values.iter().filter_map(|val| CidrRange::parse(val)).collect()
+        } else {
+            Vec::new()
+        };
+
+        let values: Vec<String> = if has_re || has_cidr {
+            values
+        } else if has_contains || has_startswith || has_endswith {
+            values.into_iter().map(|s| unescape_sigma_value(&s)).collect()
+        } else {
+            values
+        };
 
         let compiled_regexes = if has_re {
             let raw_vals = extract_raw_string_values(v);
@@ -767,13 +1158,13 @@ fn compile_mapping_matchers(value: &serde_yaml::Value) -> Vec<SelectionMatcher> 
             Vec::new()
         };
 
-        let wildcard_regexes = if !has_re {
+        let wildcard_regexes = if !has_re && !has_cidr {
             values
                 .iter()
                 .map(|val| {
-                    if !has_contains && !has_startswith && !has_endswith && val.contains('*') {
-                        let escaped = regex::escape(val).replace(r"\*", ".*");
-                        Regex::new(&format!("^{}$", escaped)).ok()
+                    if !has_contains && !has_startswith && !has_endswith && has_unescaped_wildcard(val) {
+                        let pat = sigma_wildcard_to_regex(val);
+                        Regex::new(&format!("^{}$", pat)).ok()
                     } else {
                         None
                     }
@@ -791,11 +1182,75 @@ fn compile_mapping_matchers(value: &serde_yaml::Value) -> Vec<SelectionMatcher> 
             has_endswith,
             has_all,
             has_re,
+            has_cidr,
+            has_windash,
             compiled_regexes,
             wildcard_regexes,
+            cidrs,
         });
     }
     matchers
+}
+
+fn has_unescaped_wildcard(s: &str) -> bool {
+    let mut escaped = false;
+    for c in s.chars() {
+        if escaped {
+            escaped = false;
+        } else if c == '\\' {
+            escaped = true;
+        } else if c == '*' {
+            return true;
+        }
+    }
+    false
+}
+
+fn sigma_wildcard_to_regex(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            if let Some(&next) = chars.peek() {
+                if next == '*' || next == '?' || next == '\\' {
+                    out.push_str(&regex::escape(&chars.next().unwrap().to_string()));
+                    continue;
+                }
+            }
+            out.push_str(r"\\");
+        } else if c == '*' {
+            out.push_str(".*");
+        } else {
+            out.push_str(&regex::escape(&c.to_string()));
+        }
+    }
+    out
+}
+
+fn windash_variants(pat: &str) -> Vec<String> {
+    let chars: Vec<char> = pat.chars().collect();
+    if chars.is_empty() {
+        return vec![String::new()];
+    }
+    let mut alt_slash = String::with_capacity(pat.len());
+    let mut alt_dash = String::with_capacity(pat.len());
+    let mut changed = false;
+    for (i, &c) in chars.iter().enumerate() {
+        let at_flag_pos = i == 0 || chars[i - 1].is_whitespace();
+        if at_flag_pos && (c == '-' || c == '/' || c == '\u{2013}' || c == '\u{2014}') {
+            alt_slash.push('/');
+            alt_dash.push('-');
+            changed = true;
+        } else {
+            alt_slash.push(c);
+            alt_dash.push(c);
+        }
+    }
+    if changed {
+        vec![alt_dash, alt_slash]
+    } else {
+        vec![pat.to_string()]
+    }
 }
 
 fn extract_string_values(value: &serde_yaml::Value) -> Vec<String> {
@@ -868,15 +1323,28 @@ fn evaluate_matcher(matcher: &SelectionMatcher, event: &ParsedEvent) -> bool {
             has_endswith,
             has_all,
             has_re,
+            has_cidr,
+            has_windash,
             compiled_regexes,
             wildcard_regexes,
+            cidrs,
         } => {
-            // 1. Événement JSON structuré : matching STRICT sur le champ nommé !
+            // 1. Événement structuré (EVTX / JSON / IIS W3C) : matching STRICT sur le champ nommé !
             if let Some(fields) = &event.json_fields {
                 let Some(actual) = fields.get(field_lower) else {
                     // Champ absent : ne matche que si la règle cherche explicitement null/""
                     return values.iter().any(|v| v.is_empty()) && !*has_all;
                 };
+                if *has_cidr {
+                    if cidrs.is_empty() {
+                        return false;
+                    }
+                    return if *has_all {
+                        cidrs.iter().all(|c| c.contains(actual))
+                    } else {
+                        cidrs.iter().any(|c| c.contains(actual))
+                    };
+                }
                 if *has_re {
                     let raw_actual = event
                         .json_fields_raw
@@ -895,6 +1363,18 @@ fn evaluate_matcher(matcher: &SelectionMatcher, event: &ParsedEvent) -> bool {
                 }
                 let check = |idx: usize, pat: &str| {
                     let wre = wildcard_regexes.get(idx).and_then(|o| o.as_ref());
+                    if *has_windash {
+                        return windash_variants(pat).iter().any(|v| {
+                            value_matches_structured(
+                                v,
+                                actual,
+                                *has_contains,
+                                *has_startswith,
+                                *has_endswith,
+                                wre,
+                            )
+                        });
+                    }
                     value_matches_structured(
                         pat,
                         actual,
@@ -1159,5 +1639,140 @@ mod tests {
         ));
         assert!(evaluate_condition("1 of sel_* and not filter_1", &r));
         assert!(!evaluate_condition("all of sel_* and not filter_1", &r));
+    }
+
+    #[test]
+    fn iis_w3c_structured_tunna_and_null_fields() {
+        let header = "#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) cs(Referer) sc-status sc-substatus sc-win32-status time-taken";
+        let fields = log_common::parse_w3c_fields_line(header).unwrap();
+        let line = "2019-09-03 10:13:36 10.0.2.15 GET /erp/conn.aspx proxy&port=3389&ip=127.0.0.1 80 - 10.0.2.17 - - 200 0 0 7";
+        let (lower, raw) = log_common::parse_w3c_row(line, &fields).unwrap();
+        let ev = ParsedEvent {
+            raw_line: line,
+            line_lower: line.to_lowercase(),
+            logsource: LogSource {
+                product: None,
+                category: Some("webserver".to_string()),
+                service: None,
+            },
+            json_fields: Some(lower),
+            json_fields_raw: Some(raw),
+            is_plain_text: true,
+        };
+        let rule = make_rule(
+            None,
+            Some("webserver"),
+            None,
+            "title: Tunna Test\ndetection:\n  selection:\n    cs-uri-query|contains|all:\n      - 'proxy&port='\n      - '&ip='\n    cs-user-agent: null\n    sc-status: 200\n  condition: selection\n",
+        );
+        assert!(evaluate_rule(&rule, &ev));
+    }
+
+    #[test]
+    fn infers_windows_channel_services() {
+        let mut f = HashMap::new();
+        f.insert(
+            "channel".to_string(),
+            "microsoft-windows-taskscheduler/operational".to_string(),
+        );
+        assert_eq!(
+            infer_json_logsource(&f).service.as_deref(),
+            Some("taskscheduler")
+        );
+        f.insert(
+            "channel".to_string(),
+            "microsoft-windows-windows defender/operational".to_string(),
+        );
+        assert_eq!(
+            infer_json_logsource(&f).service.as_deref(),
+            Some("windefend")
+        );
+    }
+
+    #[test]
+    fn cidr_filters_private_ipv4_and_ipv6() {
+        let rule = make_rule(
+            Some("windows"),
+            None,
+            Some("security"),
+            "title: Public RDP\ndetection:\n  selection:\n    EventID: 4624\n    LogonType: 10\n  filter_local:\n    IpAddress|cidr:\n      - '10.0.0.0/8'\n      - '127.0.0.0/8'\n      - '::1/128'\n  condition: selection and not filter_local\n",
+        );
+        let ev_loop = parse_event(
+            r#"{"Channel":"Security","EventID":"4624","LogonType":"10","IpAddress":"127.0.0.1"}"#,
+        );
+        let ev_priv = parse_event(
+            r#"{"Channel":"Security","EventID":"4624","LogonType":"10","IpAddress":"10.0.2.17"}"#,
+        );
+        let ev_v6 = parse_event(
+            r#"{"Channel":"Security","EventID":"4624","LogonType":"10","IpAddress":"::1"}"#,
+        );
+        let ev_pub = parse_event(
+            r#"{"Channel":"Security","EventID":"4624","LogonType":"10","IpAddress":"203.0.113.42"}"#,
+        );
+        assert!(!evaluate_rule(&rule, &ev_loop));
+        assert!(!evaluate_rule(&rule, &ev_priv));
+        assert!(!evaluate_rule(&rule, &ev_v6));
+        assert!(evaluate_rule(&rule, &ev_pub));
+    }
+
+    #[test]
+    fn unescapes_sigma_wildcard_in_contains_and_supports_windash() {
+        let rule = make_rule(
+            Some("windows"),
+            Some("process_creation"),
+            None,
+            "title: AppCmd\ndetection:\n  sel:\n    CommandLine|contains: ':\\*'\n    CommandLine|windash|contains: ' /text'\n  condition: sel\n",
+        );
+        let ev_slash = parse_event(
+            r#"{"Channel":"Microsoft-Windows-Sysmon/Operational","EventID":"1","CommandLine":"appcmd.exe list apppool /text:*"}"#,
+        );
+        let ev_dash = parse_event(
+            r#"{"Channel":"Microsoft-Windows-Sysmon/Operational","EventID":"1","CommandLine":"appcmd.exe list apppool -text:*"}"#,
+        );
+        assert!(evaluate_rule(&rule, &ev_slash));
+        assert!(evaluate_rule(&rule, &ev_dash));
+    }
+
+    #[test]
+    fn aliases_security_4688_newprocessname_to_image() {
+        let rule = make_rule(
+            Some("windows"),
+            Some("process_creation"),
+            None,
+            "title: Bitsadmin\ndetection:\n  sel:\n    Image|endswith: '\\bitsadmin.exe'\n    CommandLine|contains: '/transfer'\n  condition: sel\n",
+        );
+        let ev = parse_event(
+            r#"{"Channel":"Security","EventID":4688,"NewProcessName":"C:\\Windows\\System32\\bitsadmin.exe","ParentProcessName":"C:\\Windows\\System32\\cmd.exe","CommandLine":"bitsadmin.exe /transfer job http://example.com/a"}"#,
+        );
+        assert!(evaluate_rule(&rule, &ev));
+    }
+
+    #[test]
+    fn channel_overrides_windows_product_and_category_fields() {
+        let ev_sysmon = parse_event(
+            r#"{"Channel":"Microsoft-Windows-Sysmon/Operational","EventID":1,"Product":"Rubeus","Category":"Process Create (rule: ProcessCreate)","Image":"C:\\Users\\test\\Desktop\\Rubeus.exe","CommandLine":"Rubeus.exe asktgt /ptt"}"#,
+        );
+        assert_eq!(ev_sysmon.logsource.product.as_deref(), Some("windows"));
+        assert_eq!(
+            ev_sysmon.logsource.category.as_deref(),
+            Some("process_creation")
+        );
+        assert_eq!(ev_sysmon.logsource.service.as_deref(), Some("sysmon"));
+
+        let ev_sec = parse_event(
+            r#"{"Channel":"Security","EventID":4662,"Category":"Directory Service Access","Properties":"{1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}"}"#,
+        );
+        assert_eq!(ev_sec.logsource.product.as_deref(), Some("windows"));
+        assert_eq!(ev_sec.logsource.service.as_deref(), Some("security"));
+
+        // Fallback conservé pour les JSON synthétiques non-Windows
+        let ev_custom = parse_event(
+            r#"{"product":"onelogin","category":"authentication","event_type_id":24}"#,
+        );
+        assert_eq!(ev_custom.logsource.product.as_deref(), Some("onelogin"));
+        assert_eq!(
+            ev_custom.logsource.category.as_deref(),
+            Some("authentication")
+        );
     }
 }

@@ -10,7 +10,7 @@ import type {
 } from "../types/btknife";
 
 const API_BASE = "/api/v1";
-const TOKEN_STORAGE_KEY = "bt-knife-api-token";
+const TOKEN_STORAGE_KEY = "donzark-api-token";
 
 export class ApiError extends Error {
   status: number;
@@ -152,14 +152,6 @@ export const api = {
   clearHistory: () => request<{ cleared: number }>("/history", { method: "DELETE" }),
 
   // IOC Analyzers
-  analyzeUrl: (payload: {
-    url: string;
-    use_ml?: boolean;
-    follow_redirects?: boolean;
-    timeout?: number;
-    offline?: boolean | null;
-  }) => request<GenericAnalysisResult>("/analyze/url", { method: "POST", body: JSON.stringify(payload) }),
-
   analyzeIp: (payload: { ip: string; timeout?: number; offline?: boolean | null }) =>
     request<GenericAnalysisResult>("/analyze/ip", { method: "POST", body: JSON.stringify(payload) }),
 
@@ -168,9 +160,6 @@ export const api = {
 
   analyzeHash: (payload: { hash: string; timeout?: number; offline?: boolean | null }) =>
     request<GenericAnalysisResult>("/analyze/hash", { method: "POST", body: JSON.stringify(payload) }),
-
-  analyzeEmail: (payload: { email: string; timeout?: number; offline?: boolean | null }) =>
-    request<GenericAnalysisResult>("/analyze/email", { method: "POST", body: JSON.stringify(payload) }),
 
   analyzeCve: (payload: { cve_id: string; timeout?: number; offline?: boolean | null }) =>
     request<GenericAnalysisResult>("/analyze/cve", { method: "POST", body: JSON.stringify(payload) }),
@@ -190,7 +179,7 @@ export const api = {
       counts: Record<string, number>;
     }>("/utils/extract-iocs", { method: "POST", body: JSON.stringify(payload) }),
 
-  // Files, PCAP, Logs, Reconstruct
+  // Files, PCAP, Logs
   analyzeFileUpload: (file: File, opts: { no_upload?: boolean; timeout?: number; offline?: boolean | null }) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -247,29 +236,43 @@ export const api = {
     offline?: boolean | null;
   }) => request<GenericAnalysisResult>("/analyze/log/local", { method: "POST", body: JSON.stringify(payload) }),
 
-  reconstructUpload: (opts: {
-    pcapFile?: File | null;
-    logFile?: File | null;
-    max_iocs?: number;
-    timeout?: number;
-    offline?: boolean | null;
-  }) => {
+  analyzeBehavioralUpload: (
+    file: File,
+    opts: {
+      mode?: "baseline" | "ml";
+      ml_method?: "mahalanobis" | "iforest" | "lof" | "ocsvm" | "hybrid";
+      train_days?: number;
+      year?: number | null;
+      run_sigma?: boolean;
+      max_lines?: number;
+      rba_decay?: number;
+      pseudonymize?: boolean;
+    }
+  ) => {
     const fd = new FormData();
-    if (opts.pcapFile) fd.append("pcap_file", opts.pcapFile);
-    if (opts.logFile) fd.append("log_file", opts.logFile);
-    fd.append("max_iocs", String(opts.max_iocs ?? 20));
-    fd.append("timeout", String(opts.timeout ?? 10));
-    if (opts.offline !== null && opts.offline !== undefined) fd.append("offline", String(opts.offline));
-    return request<GenericAnalysisResult>("/reconstruct", { method: "POST", body: fd });
+    fd.append("file", file);
+    fd.append("mode", opts.mode ?? "ml");
+    fd.append("ml_method", opts.ml_method ?? "hybrid");
+    fd.append("train_days", String(opts.train_days ?? 30));
+    if (opts.year !== null && opts.year !== undefined) fd.append("year", String(opts.year));
+    fd.append("run_sigma", String(opts.run_sigma ?? true));
+    fd.append("max_lines", String(opts.max_lines ?? 200_000));
+    fd.append("rba_decay", String(opts.rba_decay ?? 0.55));
+    fd.append("pseudonymize", String(opts.pseudonymize ?? false));
+    return request<GenericAnalysisResult>("/analyze/behavioral", { method: "POST", body: fd });
   },
 
-  reconstructLocal: (payload: {
-    pcap_path?: string | null;
-    log_path?: string | null;
-    max_iocs?: number;
-    timeout?: number;
-    offline?: boolean | null;
-  }) => request<GenericAnalysisResult>("/reconstruct/local", { method: "POST", body: JSON.stringify(payload) }),
+  analyzeBehavioralLocal: (payload: {
+    local_path: string;
+    mode?: "baseline" | "ml";
+    ml_method?: "mahalanobis" | "iforest" | "lof" | "ocsvm" | "hybrid";
+    train_days?: number;
+    year?: number | null;
+    run_sigma?: boolean;
+    max_lines?: number;
+    rba_decay?: number;
+    pseudonymize?: boolean;
+  }) => request<GenericAnalysisResult>("/analyze/behavioral/local", { method: "POST", body: JSON.stringify(payload) }),
 
   // NetMon & Watch
   runNetmon: (payload: {
@@ -327,7 +330,7 @@ export const api = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `bt-knife-report.${ext}`;
+    a.download = `donzark-report.${ext}`;
     document.body.appendChild(a);
     a.click();
     a.remove();

@@ -26,12 +26,15 @@ from core.logger import log
 
 # ── Constantes de sécurité ───────────────────────────────────────────────────
 API_KEY_HEADER_NAME = "X-API-Key"
-SESSION_COOKIE_NAME = "bt_knife_session"
-TOKEN_FILE_PATH = BASE_DIR / ".bt-knife-api.token"
+SESSION_COOKIE_NAME = "donzark_session"
+TOKEN_FILE_PATH = BASE_DIR / ".donzark-api.token"
 
-MAX_UPLOAD_MB = int(os.getenv("BT_KNIFE_MAX_UPLOAD_MB", "100"))
+def _env_compat(new_key: str, old_key: str, default: str = "") -> str:
+    return os.getenv(new_key) or os.getenv(old_key) or default
+
+MAX_UPLOAD_MB = int(_env_compat("DONZARK_MAX_UPLOAD_MB", "BT_KNIFE_MAX_UPLOAD_MB", "100"))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
-MAX_LOCAL_FILE_BYTES = int(os.getenv("BT_KNIFE_MAX_LOCAL_MB", "250")) * 1024 * 1024
+MAX_LOCAL_FILE_BYTES = int(_env_compat("DONZARK_MAX_LOCAL_MB", "BT_KNIFE_MAX_LOCAL_MB", "250")) * 1024 * 1024
 
 DEFAULT_ALLOWED_ORIGINS = [
     "http://127.0.0.1:8000",
@@ -46,11 +49,15 @@ DEFAULT_ALLOWED_ORIGINS = [
 _SENSITIVE_NAMES = {
     ".env",
     ".envrc",
+    ".donzark-api.token",
+    ".donzark.env",
     ".bt-knife-api.token",
     ".bt-knife.env",
     ".netrc",
     ".npmrc",
     ".git-credentials",
+    "donzark.db",
+    "donzark-history.db",
     "bt-knife.db",
     "bt-knife-history.db",
     "id_rsa",
@@ -71,7 +78,7 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 
 def get_allowed_origins() -> list[str]:
     """Retourne les origines CORS autorisées."""
-    custom = os.getenv("BT_KNIFE_CORS_ORIGINS", "").strip()
+    custom = _env_compat("DONZARK_CORS_ORIGINS", "BT_KNIFE_CORS_ORIGINS", "").strip()
     if custom:
         return [o.strip().rstrip("/") for o in custom.split(",") if o.strip()]
     return list(DEFAULT_ALLOWED_ORIGINS)
@@ -79,7 +86,7 @@ def get_allowed_origins() -> list[str]:
 
 def is_strict_auth() -> bool:
     """Si True, même localhost `/` exige une authentification explicite par token."""
-    return os.getenv("BT_KNIFE_STRICT_AUTH", "false").strip().lower() in ("1", "true", "yes", "on")
+    return _env_compat("DONZARK_STRICT_AUTH", "BT_KNIFE_STRICT_AUTH", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
 def is_loopback_host(host: Optional[str]) -> bool:
@@ -96,7 +103,7 @@ def is_loopback_host(host: Optional[str]) -> bool:
 
 def get_or_create_api_token() -> str:
     """Récupère le token API depuis l'env ou un fichier local 0600, sinon le génère."""
-    env_token = os.getenv("BT_KNIFE_API_TOKEN", "").strip()
+    env_token = _env_compat("DONZARK_API_TOKEN", "BT_KNIFE_API_TOKEN", "").strip()
     if env_token:
         return env_token
 

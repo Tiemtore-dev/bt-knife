@@ -7,52 +7,30 @@ Détecte les changements de statut et envoie des alertes.
 
 import asyncio
 import json
-import smtplib
 import time
 from datetime import datetime, timezone
-from email.mime.text import MIMEText
 from pathlib import Path
 
 from core.logger import log
-from modules.url_analyzer import analyze_url
 from modules.ip_analyzer import analyze_ip
 from modules.domain_analyzer import analyze_domain
-from core.utils import is_valid_ip, is_valid_domain, is_valid_url, normalize_url
+from core.utils import is_valid_ip, is_valid_domain
 
 
 async def _analyze_target(target: str, timeout: int = 10) -> dict:
-    """Analyse un target selon son type."""
+    """Analyse un target selon son type (IP ou domaine)."""
     target = target.strip()
     if is_valid_ip(target):
         return await analyze_ip(target, timeout=timeout)
-    elif is_valid_url(target) or target.startswith("http"):
-        return await analyze_url(normalize_url(target), use_ml=False, timeout=timeout)
     elif is_valid_domain(target):
         return await analyze_domain(target, timeout=timeout)
     else:
-        # Tenter comme URL
-        return await analyze_url(normalize_url(target), use_ml=False, timeout=timeout)
-
-
-def _send_email_alert(to_email: str, subject: str, body: str):
-    """Envoie une alerte par email (SMTP local)."""
-    try:
-        msg = MIMEText(body, "plain", "utf-8")
-        msg["Subject"] = subject
-        msg["From"] = "bt-knife@localhost"
-        msg["To"] = to_email
-
-        with smtplib.SMTP("localhost", 25) as server:
-            server.send_message(msg)
-        log.info("📧 Alerte envoyée à %s", to_email)
-    except Exception as e:
-        log.warning("Impossible d'envoyer l'alerte email : %s", e)
+        return {"error": f"Type de cible non supporté : '{target}' (IP ou domaine attendu)"}
 
 
 async def watch(
     targets_file: str,
     interval: int = 3600,
-    alert_email: str = None,
     timeout: int = 10,
     state_file: str = "bt-knife-watch-state.json",
 ):
@@ -62,7 +40,6 @@ async def watch(
     Args:
         targets_file: Fichier texte avec une cible par ligne
         interval: Intervalle entre les scans (secondes)
-        alert_email: Email pour les alertes (optionnel)
         timeout: Timeout par source
         state_file: Fichier pour sauvegarder l'état précédent
     """
@@ -140,21 +117,6 @@ async def watch(
         # Sauvegarder l'état
         with open(state_path, "w", encoding="utf-8") as f:
             json.dump(current_state, f, ensure_ascii=False, indent=2)
-
-        # Alerter si des changements
-        if changes and alert_email:
-            body = "bt-knife — Changements détectés :\n\n"
-            for c in changes:
-                body += (
-                    f"• {c['target']}\n"
-                    f"  {c['previous_level']} → {c['current_level']} "
-                    f"(score: {c['score']:.2f})\n\n"
-                )
-            _send_email_alert(
-                alert_email,
-                f"[bt-knife] {len(changes)} changement(s) détecté(s)",
-                body,
-            )
 
         previous_state = current_state
 

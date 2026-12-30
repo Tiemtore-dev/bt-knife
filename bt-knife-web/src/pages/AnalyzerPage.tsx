@@ -4,8 +4,6 @@ import {
   Globe,
   Key,
   Layers,
-  Link2,
-  Mail,
   Search,
   Shield,
   Tag,
@@ -15,14 +13,12 @@ import type { GenericAnalysisResult } from "../types/btknife";
 import { ResultHeaderAndSources } from "../components/ResultHeaderAndSources";
 import { Button, ErrorAlert, RiskBadge, StatCard, TextField } from "../components/ui";
 
-type AnalyzerTab = "url" | "ip" | "domain" | "hash" | "email" | "cve" | "bulk" | "extract";
+type AnalyzerTab = "ip" | "domain" | "hash" | "cve" | "bulk" | "extract";
 
 const TABS: Array<{ id: AnalyzerTab; label: string; icon: typeof Globe; placeholder?: string }> = [
-  { id: "url", label: "URL", icon: Link2, placeholder: "https://example.com/login" },
   { id: "ip", label: "IP", icon: Globe, placeholder: "185.143.223.1" },
   { id: "domain", label: "Domaine", icon: Tag, placeholder: "example.com" },
   { id: "hash", label: "Hash", icon: Key, placeholder: "44d88612fea8a8f36de82e1278abb02f" },
-  { id: "email", label: "Email", icon: Mail, placeholder: "alerte@example.com" },
   { id: "cve", label: "CVE", icon: Shield, placeholder: "CVE-2021-44228" },
   { id: "bulk", label: "Analyse Bulk", icon: Layers },
   { id: "extract", label: "Extracteur IOC", icon: FileText },
@@ -35,12 +31,10 @@ export function AnalyzerPage({
   globalOffline: boolean;
   onStatusMessage: (msg: string) => void;
 }) {
-  const [tab, setTab] = useState<AnalyzerTab>("url");
+  const [tab, setTab] = useState<AnalyzerTab>("ip");
   const [target, setTarget] = useState("");
   const [bulkText, setBulkText] = useState("");
   const [extractText, setExtractText] = useState("");
-  const [useMl, setUseMl] = useState(true);
-  const [followRedirects, setFollowRedirects] = useState(true);
   const [maxBulk, setMaxBulk] = useState(50);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,14 +105,6 @@ export function AnalyzerPage({
       const offline = globalOffline ? true : null;
       let res: GenericAnalysisResult;
       switch (tab) {
-        case "url":
-          res = await api.analyzeUrl({
-            url: val,
-            use_ml: useMl,
-            follow_redirects: followRedirects,
-            offline,
-          });
-          break;
         case "ip":
           res = await api.analyzeIp({ ip: val, offline });
           break;
@@ -127,9 +113,6 @@ export function AnalyzerPage({
           break;
         case "hash":
           res = await api.analyzeHash({ hash: val, offline });
-          break;
-        case "email":
-          res = await api.analyzeEmail({ email: val, offline });
           break;
         case "cve":
           res = await api.analyzeCve({ cve_id: val, offline });
@@ -153,7 +136,6 @@ export function AnalyzerPage({
     if (!extracted) return;
     const all = [
       ...(extracted.iocs.ipv4 || []),
-      ...(extracted.iocs.url || []),
       ...(extracted.iocs.domain || []),
       ...(extracted.iocs.md5 || []),
       ...(extracted.iocs.sha256 || []),
@@ -172,7 +154,7 @@ export function AnalyzerPage({
           Analyseur IOC &amp; Threat Intelligence
         </h1>
         <p style={{ margin: 0, color: "var(--color-fg-muted)", fontSize: "var(--text-sm)" }}>
-          Interrogation parallèle des 12 sources TI, DNS/WHOIS/SSL, ML LightGBM, CVE NVD/CIRCL, analyse bulk et extraction Rust.
+          Interrogation parallèle des 12 sources TI, DNS/WHOIS/SSL, CVE NVD/CIRCL, analyse bulk et extraction Rust.
         </p>
       </div>
 
@@ -205,14 +187,14 @@ export function AnalyzerPage({
             <>
               <div className="field">
                 <label className="field-label" htmlFor="bulk-textarea">
-                  Liste d&apos;IOCs (un par ligne : IP, URL, domaine ou hash)
+                  Liste d&apos;IOCs (un par ligne : IP, domaine ou hash)
                 </label>
                 <textarea
                   id="bulk-textarea"
                   className="textarea"
                   value={bulkText}
                   onChange={(e) => setBulkText(e.target.value)}
-                  placeholder={"8.8.8.8\nhttps://example.com\n44d88612fea8a8f36de82e1278abb02f"}
+                  placeholder={"8.8.8.8\nexample.com\n44d88612fea8a8f36de82e1278abb02f"}
                 />
               </div>
               <div className="split">
@@ -278,23 +260,6 @@ export function AnalyzerPage({
                   Analyser
                 </Button>
               </div>
-
-              {tab === "url" && (
-                <div className="cluster" style={{ fontSize: "var(--text-sm)" }}>
-                  <label className="cluster" style={{ cursor: "pointer" }}>
-                    <input type="checkbox" checked={useMl} onChange={(e) => setUseMl(e.target.checked)} />
-                    <span>Activer le scoring ML LightGBM</span>
-                  </label>
-                  <label className="cluster" style={{ cursor: "pointer" }}>
-                    <input
-                      type="checkbox"
-                      checked={followRedirects}
-                      onChange={(e) => setFollowRedirects(e.target.checked)}
-                    />
-                    <span>Suivre les redirections HTTP</span>
-                  </label>
-                </div>
-              )}
             </>
           )}
         </form>
@@ -358,83 +323,6 @@ export function AnalyzerPage({
 
 function AnalyzerSpecificDetails({ result }: { result: GenericAnalysisResult }) {
   const type = result.target?.type;
-
-  if (type === "url") {
-    const ml = result.ml as Record<string, unknown> | undefined;
-    const ssl = result.ssl as Record<string, unknown> | undefined;
-    const redirects = (result.redirects || []) as string[];
-    const typosquatting = (result.typosquatting || []) as Array<Record<string, unknown>>;
-
-    return (
-      <div className="two-col-grid">
-        {ml && (
-          <div className="card stack">
-            <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-              Modèle ML LightGBM
-            </h3>
-            {ml.enabled && typeof ml.score === "number" ? (
-              <div className="stack" style={{ gap: "0.4rem", fontSize: "var(--text-sm)" }}>
-                <div className="cluster">
-                  <RiskBadge level={String(ml.label || "UNKNOWN")} />
-                  <span className="tabular-nums">Score : {(ml.score as number).toFixed(4)}</span>
-                  <span className="badge">Confiance : {String(ml.confidence_level || "—")}</span>
-                </div>
-                <div style={{ color: "var(--color-fg-muted)", fontSize: "var(--text-xs)" }}>
-                  Seuil calibré : {String(ml.threshold)}
-                </div>
-              </div>
-            ) : (
-              <span style={{ fontSize: "var(--text-sm)", color: "var(--color-fg-muted)" }}>
-                {ml.error ? String(ml.error) : "Scoring ML désactivé"}
-              </span>
-            )}
-          </div>
-        )}
-
-        {ssl && (
-          <div className="card stack">
-            <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-              Certificat SSL / TLS
-            </h3>
-            <div style={{ fontSize: "var(--text-sm)" }} className="stack">
-              <div>Valide : {ssl.valid ? "Oui" : "Non"}</div>
-              <div>Émetteur : {String(ssl.issuer || "—")}</div>
-              <div>Sujet : {String(ssl.subject || "—")}</div>
-              <div>Jours restants : {String(ssl.days_remaining ?? "—")}</div>
-            </div>
-          </div>
-        )}
-
-        {redirects.length > 1 && (
-          <div className="card stack">
-            <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-              Chaîne de redirections ({redirects.length})
-            </h3>
-            <ol className="mono" style={{ margin: 0, paddingInlineStart: "1.25rem", fontSize: "var(--text-xs)" }}>
-              {redirects.map((u, i) => (
-                <li key={i} style={{ overflowWrap: "anywhere" }}>{u}</li>
-              ))}
-            </ol>
-          </div>
-        )}
-
-        {typosquatting.length > 0 && (
-          <div className="card stack">
-            <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-              Alertes Typosquatting ({typosquatting.length})
-            </h3>
-            <ul style={{ margin: 0, paddingInlineStart: "1.25rem", fontSize: "var(--text-sm)" }}>
-              {typosquatting.map((t, i) => (
-                <li key={i}>
-                  Similaire à <strong>{String(t.target || t.brand || "")}</strong> (distance : {String(t.distance ?? "—")})
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    );
-  }
 
   if (type === "ip") {
     const geo = (result.geolocation || {}) as Record<string, unknown>;
@@ -514,41 +402,6 @@ function AnalyzerSpecificDetails({ result }: { result: GenericAnalysisResult }) 
               ))}
             </div>
           )}
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "email") {
-    const mx = (result.mx || {}) as { valid?: boolean; offline?: boolean; records?: Array<{ priority?: number; exchange?: string }> };
-    const hibp = (result.hibp || {}) as { breached?: boolean; breach_count?: number; breach_names?: string[] };
-    const sec = (result.email_security || {}) as Record<string, { found?: boolean; present?: boolean } | null>;
-    return (
-      <div className="two-col-grid">
-        <div className="card stack">
-          <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>Vérifications Email</h3>
-          <div className="cluster">
-            <span className="badge" data-tone={result.disposable ? "danger" : "success"}>
-              Jetable : {result.disposable ? "Oui" : "Non"}
-            </span>
-            <span className="badge" data-tone={hibp.breached ? "danger" : "success"}>
-              HIBP : {hibp.breached ? `${hibp.breach_count ?? 1} fuite(s)` : "Aucune / Offline"}
-            </span>
-            <span className="badge">MX : {mx.offline ? "Offline" : mx.valid ? "Valide" : "Absent"}</span>
-          </div>
-        </div>
-        <div className="card stack">
-          <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>SPF / DKIM / DMARC</h3>
-          <div className="cluster">
-            {(["spf", "dkim", "dmarc"] as const).map((k) => {
-              const ok = Boolean(sec[k]?.found || sec[k]?.present);
-              return (
-                <span key={k} className="badge" data-tone={ok ? "success" : "warning"}>
-                  {k.toUpperCase()} : {sec[k] ? (ok ? "OK" : "Absent") : "N/A"}
-                </span>
-              );
-            })}
-          </div>
         </div>
       </div>
     );

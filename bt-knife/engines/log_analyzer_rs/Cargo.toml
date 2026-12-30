@@ -8,6 +8,7 @@ name = "log_analyzer_rs"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+log_common = { path = "../log_common" }
 pyo3 = { workspace = true }
 regex = { workspace = true }
 memmap2 = { workspace = true }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  BrainCircuit,
   FileSearch,
-  GitBranch,
   Globe,
   KeyRound,
   LayoutDashboard,
@@ -11,7 +11,6 @@ import {
   Network,
   ScrollText,
   Settings,
-  Shield,
   Sun,
   WifiOff,
   X,
@@ -19,12 +18,12 @@ import {
 import { api, onUnauthorized } from "./api/client";
 import { Button, ErrorAlert, TextField } from "./components/ui";
 import { AnalyzerPage } from "./pages/AnalyzerPage";
+import { BehavioralPage } from "./pages/BehavioralPage";
 import { DashboardPage, type AppRoute } from "./pages/DashboardPage";
 import { FileAnalyzerPage } from "./pages/FileAnalyzerPage";
 import { LogAnalyzerPage } from "./pages/LogAnalyzerPage";
 import { NetMonPage } from "./pages/NetMonPage";
 import { PcapPage } from "./pages/PcapPage";
-import { ReconstructPage } from "./pages/ReconstructPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
 type ThemeChoice = "system" | "light" | "dark";
@@ -44,7 +43,7 @@ const NAV_GROUPS: Array<{
       { id: "files", label: "Fichiers & YARA", icon: FileSearch },
       { id: "pcap", label: "PCAP & Snort IDS", icon: Network },
       { id: "logs", label: "Logs & Sigma", icon: ScrollText },
-      { id: "reconstruct", label: "Kill Chain MITRE", icon: GitBranch },
+      { id: "behavioral", label: "Comportement (UEBA)", icon: BrainCircuit },
     ],
   },
   {
@@ -61,7 +60,7 @@ export default function App() {
   const [route, setRoute] = useState<AppRoute>("dashboard");
   const [theme, setTheme] = useState<ThemeChoice>(() => {
     try {
-      const saved = localStorage.getItem("bt-knife-theme");
+      const saved = localStorage.getItem("donzark-theme") || localStorage.getItem("bt-knife-theme");
       if (saved === "light" || saved === "dark") return saved;
     } catch {
       // ignore
@@ -70,7 +69,7 @@ export default function App() {
   });
   const [globalOffline, setGlobalOffline] = useState(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
-  const [apiVersion, setApiVersion] = useState("1.0.0");
+  const [apiVersion, setApiVersion] = useState("2.0.0");
   const [authRequired, setAuthRequired] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
@@ -89,6 +88,7 @@ export default function App() {
     if (theme === "system") {
       delete root.dataset.theme;
       try {
+        localStorage.removeItem("donzark-theme");
         localStorage.removeItem("bt-knife-theme");
       } catch {
         // ignore
@@ -96,7 +96,7 @@ export default function App() {
     } else {
       root.dataset.theme = theme;
       try {
-        localStorage.setItem("bt-knife-theme", theme);
+        localStorage.setItem("donzark-theme", theme);
       } catch {
         // ignore
       }
@@ -202,8 +202,8 @@ export default function App() {
         return <PcapPage globalOffline={globalOffline} onStatusMessage={announce} />;
       case "logs":
         return <LogAnalyzerPage globalOffline={globalOffline} onStatusMessage={announce} />;
-      case "reconstruct":
-        return <ReconstructPage globalOffline={globalOffline} onStatusMessage={announce} />;
+      case "behavioral":
+        return <BehavioralPage onStatusMessage={announce} />;
       case "netmon":
         return <NetMonPage globalOffline={globalOffline} onStatusMessage={announce} />;
       case "settings":
@@ -238,9 +238,17 @@ export default function App() {
           >
             Menu
           </Button>
-          <div className="cluster" style={{ gap: "0.45rem" }}>
-            <Shield size={20} aria-hidden="true" style={{ color: "var(--color-accent)" }} />
-            <span style={{ fontWeight: 700, fontSize: "var(--text-base)", whiteSpace: "nowrap" }}>bt-knife</span>
+          <div className="cluster" style={{ gap: "0.5rem" }}>
+            <img
+              src="/donzark-logo.png"
+              alt="Donzark"
+              width={26}
+              height={26}
+              style={{ display: "block", objectFit: "contain" }}
+            />
+            <span style={{ fontWeight: 700, fontSize: "var(--text-base)", whiteSpace: "nowrap", letterSpacing: "-0.01em" }}>
+              Donzark
+            </span>
             <span className="badge mono hide-xs">v{apiVersion}</span>
           </div>
         </div>
@@ -302,9 +310,15 @@ export default function App() {
       >
         <div className="stack">
           <div className="split">
-            <div className="cluster">
-              <Shield size={18} aria-hidden="true" style={{ color: "var(--color-accent)" }} />
-              <strong>bt-knife</strong>
+            <div className="cluster" style={{ gap: "0.45rem" }}>
+              <img
+                src="/donzark-logo.png"
+                alt="Donzark"
+                width={22}
+                height={22}
+                style={{ display: "block", objectFit: "contain" }}
+              />
+              <strong>Donzark</strong>
             </div>
             <Button
               size="sm"
@@ -329,7 +343,7 @@ export default function App() {
         <form className="stack" style={{ padding: "1.5rem" }} onSubmit={(e) => void handleLoginSubmit(e)}>
           <div className="split">
             <h2 id="auth-dialog-title" style={{ margin: 0, fontSize: "var(--text-lg)", fontWeight: 600 }}>
-              Authentification API bt-knife
+              Authentification API Donzark
             </h2>
             <Button
               size="sm"
@@ -342,7 +356,7 @@ export default function App() {
             </Button>
           </div>
           <p id="auth-dialog-desc" style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-fg-muted)" }}>
-            Saisissez le jeton API généré dans <code className="mono">bt-knife/.bt-knife-api.token</code> (ou défini via <code className="mono">BT_KNIFE_API_TOKEN</code>).
+            Saisissez le jeton API généré dans <code className="mono">bt-knife/.donzark-api.token</code> (ou défini via <code className="mono">DONZARK_API_TOKEN</code>).
           </p>
           <TextField
             label="Jeton API"

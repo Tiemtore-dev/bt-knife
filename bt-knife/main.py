@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-main.py — Point d'entrée CLI de bt-knife (Blue Team Knife).
+main.py — Point d'entrée CLI de Donzark (ex bt-knife / Blue Team Knife).
 ═══════════════════════════════════════════════════════════
 CLI défensif pour l'analyse de menaces.
 
@@ -17,6 +17,7 @@ Usage :
 
 import argparse
 import asyncio
+import os
 import sys
 
 from rich.console import Console
@@ -33,54 +34,21 @@ console = Console()
 # ══════════════════════════════════════════════════════════════════════════════
 
 BANNER = r"""
-[bold magenta]
-    ██████╗ ████████╗   ██╗  ██╗███╗   ██╗██╗███████╗███████╗
-    ██╔══██╗╚══██╔══╝   ██║ ██╔╝████╗  ██║██║██╔════╝██╔════╝
-    ██████╔╝   ██║█████╗█████╔╝ ██╔██╗ ██║██║█████╗  █████╗
-    ██╔══██╗   ██║╚════╝██╔═██╗ ██║╚██╗██║██║██╔══╝  ██╔══╝
-    ██████╔╝   ██║      ██║  ██╗██║ ╚████║██║██║     ███████╗
-    ╚═════╝    ╚═╝      ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝     ╚══════╝
-[/bold magenta]
-[dim]    Blue Team Knife — Couteau suisse défensif v{version}[/dim]
+[bold bright_white]
+    ██████╗  ██████╗ ███╗   ██╗███████╗ █████╗ ██████╗ ██╗  ██╗
+    ██╔══██╗██╔═══██╗████╗  ██║╚══███╔╝██╔══██╗██╔══██╗██║ ██╔╝
+    ██║  ██║██║   ██║██╔██╗ ██║  ███╔╝ ███████║██████╔╝█████╔╝
+    ██║  ██║██║   ██║██║╚██╗██║ ███╔╝  ██╔══██║██╔══██╗██╔═██╗
+    ██████╔╝╚██████╔╝██║ ╚████║███████╗██║  ██║██║  ██║██║  ██╗
+    ╚═════╝  ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝
+[/bold bright_white][bold red]    ────────────────────────────────────────────────────────────[/bold red]
+[dim]    Donzark (ex bt-knife) — Blue Team SOC Platform v{version}[/dim]
 """
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Sous-commandes
 # ══════════════════════════════════════════════════════════════════════════════
-
-async def cmd_url(args):
-    """Analyse une URL."""
-    from modules.url_analyzer import analyze_url
-    from core.reporter import report
-    from modules.ioc_exporter import export_iocs
-    from core.utils import is_valid_ip, is_valid_url, normalize_url
-
-    target = args.target
-    # Validation d'entrée : avertir si ça ressemble à un autre type
-    if is_valid_ip(target):
-        console.print(f"[yellow]⚠️ '{target}' ressemble à une IP. Utilisez 'bt-knife ip {target}' à la place.[/]")
-        return
-    # Normaliser l'URL si pas de schéma
-    if not target.startswith(("http://", "https://")):
-        target = f"https://{target}"
-
-    result = await analyze_url(
-        target,
-        use_ml=not args.no_ml and not args.offline,
-        timeout=args.timeout,
-        follow_redirects=not args.no_redirect,
-    )
-
-    report(result, format=args.format, save_path=args.output, quiet=args.quiet)
-
-    if args.export:
-        export_output = export_iocs(result, format=args.export)
-        export_path = args.export_file or f"bt-knife-export.{args.export}"
-        with open(export_path, "w", encoding="utf-8") as f:
-            f.write(export_output)
-        log.info("📤 Export %s → %s", args.export.upper(), export_path)
-
 
 async def cmd_file(args):
     """Analyse un fichier."""
@@ -117,7 +85,7 @@ async def cmd_ip(args):
 
     if args.export:
         export_output = export_iocs(result, format=args.export)
-        export_path = args.export_file or f"bt-knife-export.{args.export}"
+        export_path = args.export_file or f"donzark-export.{args.export}"
         with open(export_path, "w", encoding="utf-8") as f:
             f.write(export_output)
         log.info("📤 Export %s → %s", args.export.upper(), export_path)
@@ -134,7 +102,7 @@ async def cmd_domain(args):
 
     if args.export:
         export_output = export_iocs(result, format=args.export)
-        export_path = args.export_file or f"bt-knife-export.{args.export}"
+        export_path = args.export_file or f"donzark-export.{args.export}"
         with open(export_path, "w", encoding="utf-8") as f:
             f.write(export_output)
         log.info("📤 Export %s → %s", args.export.upper(), export_path)
@@ -212,22 +180,8 @@ async def cmd_watch(args):
     await watch(
         targets_file=args.target,
         interval=args.interval or 3600,
-        alert_email=args.alert_email,
         timeout=args.timeout,
     )
-
-
-async def cmd_email(args):
-    """Analyse une adresse email."""
-    from modules.email_analyzer import analyze_email
-    from core.reporter import report
-
-    result = await analyze_email(
-        args.target,
-        timeout=args.timeout,
-        offline=args.offline,
-    )
-    report(result, format=args.format, save_path=args.output, quiet=args.quiet)
 
 
 async def cmd_cve(args):
@@ -271,11 +225,6 @@ async def cmd_bulk(args):
                 from modules.ip_analyzer import analyze_ip
                 r = await analyze_ip(ioc, timeout=args.timeout)
                 r["_bulk_type"] = "ip"
-            elif is_valid_url(ioc) or ioc.startswith(("http://", "https://")):
-                from modules.url_analyzer import analyze_url
-                url = normalize_url(ioc) if not ioc.startswith("http") else ioc
-                r = await analyze_url(url, use_ml=False, timeout=args.timeout)
-                r["_bulk_type"] = "url"
             elif is_valid_domain(ioc):
                 from modules.domain_analyzer import analyze_domain
                 r = await analyze_domain(ioc, timeout=args.timeout)
@@ -312,24 +261,6 @@ async def cmd_bulk(args):
         log.info("💾 Résultats bulk sauvegardés : %s", args.output)
 
 
-async def cmd_reconstruct(args):
-    """Reconstitue une attaque depuis des sources multiples."""
-    from modules.attack_reconstructor import reconstruct_attack
-    from core.reporter import report
-
-    if not args.pcap and not args.log:
-        console.print("[red]❌ Spécifiez au moins --pcap ou --log[/]")
-        return
-
-    result = await reconstruct_attack(
-        pcap_path=args.pcap,
-        log_path=args.log,
-        timeout=args.timeout,
-    )
-
-    report(result, format=args.format, save_path=args.output, quiet=args.quiet)
-
-
 async def cmd_netmon(args):
     """Monitoring réseau & historique des connexions."""
     from modules.netmon_analyzer import analyze_netmon
@@ -355,7 +286,7 @@ async def cmd_netmon(args):
 
 
 async def cmd_status(args):
-    """Affiche le statut de bt-knife."""
+    """Affiche le statut de Donzark."""
     from config import settings
     from sources import get_enabled_sources, get_all_sources
     from rich.table import Table
@@ -400,32 +331,30 @@ async def cmd_status(args):
 def build_parser() -> argparse.ArgumentParser:
     """Construit le parser CLI."""
     parser = argparse.ArgumentParser(
-        prog="bt-knife",
-        description="🛡️ Blue Team Knife — CLI modulaire d'analyse de menaces",
+        prog="donzark",
+        description="Donzark (ex bt-knife) — Plateforme CLI Blue Team SOC & détection hybride",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Exemples d'utilisation :
   [Analyse basique]
-  bt-knife url https://suspect.site           # Analyser une URL (sans ML: --no-ml)
-  bt-knife ip 185.143.223.1 -f html -o out.html # Analyser une IP et exporter en HTML
-  bt-knife domain evil.com --export stix2     # Analyser un domaine et exporter en STIX 2.1
-  bt-knife hash 44d88612fea8a8f36de82e1278abb02f # Analyser un hash (MD5/SHA1/256/512)
-  bt-knife email phishing@test.com            # Analyser un email (vérif HIBP, SPF, MX)
-  bt-knife cve CVE-2021-44228                 # Rechercher les infos d'un CVE (NVD/CIRCL)
+  donzark ip 185.143.223.1 -f html -o out.html # Analyser une IP et exporter en HTML
+  donzark domain evil.com --export stix2     # Analyser un domaine et exporter en STIX 2.1
+  donzark hash 44d88612fea8a8f36de82e1278abb02f # Analyser un hash (MD5/SHA1/256/512)
+  donzark cve CVE-2021-44228                 # Rechercher les infos d'un CVE (NVD/CIRCL)
 
   [Analyse de fichiers et réseau]
-  bt-knife file malware.exe --format json     # Analyser un fichier (YARA, SSDeep, PE, OLE)
-  bt-knife pcap capture.pcap --auto-analyze   # Analyser un PCAP et extraire+analyser les IOCs
-  bt-knife log /var/log/nginx/access.log      # Analyser des logs avec les règles Sigma
+  donzark file malware.exe --format json     # Analyser un fichier (YARA, SSDeep, PE, OLE)
+  donzark pcap capture.pcap --auto-analyze   # Analyser un PCAP et extraire+analyser les IOCs
+  donzark log /var/log/nginx/access.log      # Analyser des logs avec les règles Sigma
 
-  [Analyse de masse et reconstitution]
-  bt-knife bulk iocs.txt                      # Analyser une liste d'IOCs depuis un fichier
-  bt-knife reconstruct -p c.pcap -l auth.log  # Reconstituer une attaque (Kill Chain)
+  [Analyse de masse]
+  donzark bulk iocs.txt                      # Analyser une liste d'IOCs depuis un fichier
 
   [Modes d'exécution spéciaux]
-  bt-knife --offline pcap capture.pcap        # Mode hors-ligne : AUCUNE donnée envoyée sur Internet
-  bt-knife watch targets.txt --interval 3600  # Mode surveillance : vérification toutes les heures
-  bt-knife status                             # Afficher l'état de l'outil et des sources configurées
+  donzark --offline pcap capture.pcap        # Mode hors-ligne : AUCUNE donnée envoyée sur Internet
+  donzark watch targets.txt --interval 3600  # Mode surveillance : vérification toutes les heures
+  donzark serve                              # Lancer l'API REST FastAPI + interface Web React
+  donzark status                             # Afficher l'état de l'outil et des sources configurées
         """,
     )
 
@@ -449,12 +378,6 @@ Exemples d'utilisation :
     )
 
     subparsers = parser.add_subparsers(dest="command", help="Commande")
-
-    # ── URL ──────────────────────────────────────────────────────────────
-    url_parser = subparsers.add_parser("url", help="Analyse une URL")
-    url_parser.add_argument("target", help="URL à analyser")
-    url_parser.add_argument("--no-ml", action="store_true", help="Désactiver le score ML")
-    url_parser.add_argument("--no-redirect", action="store_true", help="Ne pas suivre les redirections")
 
     # ── File ─────────────────────────────────────────────────────────────
     file_parser = subparsers.add_parser("file", help="Analyse un fichier")
@@ -493,31 +416,18 @@ Exemples d'utilisation :
     watch_parser = subparsers.add_parser("watch", help="Mode surveillance continue")
     watch_parser.add_argument("target", help="Fichier texte avec les cibles")
     watch_parser.add_argument("--interval", type=int, default=3600, help="Intervalle en secondes (défaut: 3600)")
-    watch_parser.add_argument("--alert-email", help="Email pour les alertes de changement")
 
     # ── Status ───────────────────────────────────────────────────────────
-    subparsers.add_parser("status", help="Affiche le statut de bt-knife")
+    subparsers.add_parser("status", help="Affiche le statut de Donzark")
 
     # ── Bulk ─────────────────────────────────────────────────────────────
     bulk_parser = subparsers.add_parser("bulk", help="Analyse en masse d'IOCs depuis un fichier texte")
     bulk_parser.add_argument("target", help="Fichier texte avec un IOC par ligne")
     bulk_parser.add_argument("--max-iocs", type=int, default=50, help="Nombre max d'IOCs à analyser (défaut: 50)")
 
-    # ── Email ────────────────────────────────────────────────────────────
-    email_parser = subparsers.add_parser("email", help="Analyse une adresse email")
-    email_parser.add_argument("target", help="Adresse email à analyser")
-
     # ── CVE ──────────────────────────────────────────────────────────────
     cve_parser = subparsers.add_parser("cve", help="Recherche un CVE (NVD + CIRCL)")
     cve_parser.add_argument("target", help="Identifiant CVE (ex: CVE-2024-1234)")
-
-    # ── Reconstruct ─────────────────────────────────────────────────────
-    recon_parser = subparsers.add_parser(
-        "reconstruct",
-        help="Reconstitue une attaque depuis des sources multiples (PCAP + logs)",
-    )
-    recon_parser.add_argument("--pcap", help="Chemin du fichier PCAP")
-    recon_parser.add_argument("--log", help="Chemin du fichier de log")
 
     # ── Netmon ──────────────────────────────────────────────────────────
     netmon_parser = subparsers.add_parser(
@@ -578,7 +488,7 @@ async def cmd_update_rules(args):
 
 
 def cmd_serve(args):
-    """Démarre l'API REST FastAPI et l'interface Web bt-knife."""
+    """Démarre l'API REST FastAPI et l'interface Web Donzark."""
     from api.app import run_server
 
     run_server(
@@ -605,7 +515,6 @@ def main():
 
     # Mapping commandes
     commands = {
-        "url": cmd_url,
         "file": cmd_file,
         "ip": cmd_ip,
         "domain": cmd_domain,
@@ -615,9 +524,7 @@ def main():
         "watch": cmd_watch,
         "status": cmd_status,
         "bulk": cmd_bulk,
-        "email": cmd_email,
         "cve": cmd_cve,
-        "reconstruct": cmd_reconstruct,
         "netmon": cmd_netmon,
         "update-rules": cmd_update_rules,
         "serve": cmd_serve,
@@ -632,6 +539,21 @@ def main():
     if getattr(args, "offline", False):
         from sources import set_offline_mode
         set_offline_mode(True)
+
+    # Synchronisation auto des règles Sigma (non bloquante / respecte --offline et intervalle)
+    if (
+        args.command not in ("update-rules", "serve", "status")
+        and not getattr(args, "offline", False)
+        and os.getenv("DONZARK_AUTO_UPDATE_RULES", "1") != "0"
+    ):
+        from scripts.update_rules import auto_check_sigma_rules_on_cli
+        sync_res = auto_check_sigma_rules_on_cli()
+        if sync_res.get("rules_added", 0) > 0:
+            log.info(
+                "🔄 Sigma mis à jour automatiquement : +%d nouvelle(s) règle(s) (%d doublon(s) ignoré(s))",
+                sync_res["rules_added"],
+                sync_res.get("duplicates_skipped", 0),
+            )
 
     # Banner
     if not getattr(args, "quiet", False):

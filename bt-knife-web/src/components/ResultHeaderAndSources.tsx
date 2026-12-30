@@ -85,12 +85,15 @@ export function ResultHeaderAndSources({
         )}
 
         <div className="split">
-          <div className="cluster" role="group" aria-label="Exporter les résultats">
+          <div className="cluster" role="group" aria-label="Exporter les résultats selon les normes">
+            <span style={{ fontSize: "var(--text-xs)", fontWeight: 600, color: "var(--color-fg-muted)", marginInlineEnd: "0.25rem" }}>
+              Exports normalisés :
+            </span>
             {EXPORT_FORMATS.map(({ id, label, icon: Icon }) => (
               <Button
                 key={id}
                 size="sm"
-                variant="secondary"
+                variant={id === "stix2" || id === "misp" ? "secondary" : "ghost"}
                 loading={exporting === id}
                 loadingLabel={`Export ${label}`}
                 icon={<Icon size={14} />}

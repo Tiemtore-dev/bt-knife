@@ -1,4 +1,4 @@
-//! utils_rs — Utilitaires haute performance pour bt-knife.
+//! utils_rs — Utilitaires haute performance pour Donzark (ex bt-knife).
 //!
 //! Fonctions CPU-bound migrées depuis core/utils.py :
 //! - Extraction d'IOCs (regex compilé)
@@ -21,7 +21,7 @@ use std::sync::LazyLock;
 // Constantes
 // ════════════════════════════════════════════════════════════════════════════
 
-const VERSION: &str = "1.0.0";
+const VERSION: &str = "2.0.0";
 
 const MAX_IOC_INPUT_SIZE: usize = 10 * 1024 * 1024; // 10 MB
 const MAX_IOCS_PER_TYPE: usize = 10_000;
@@ -553,7 +553,7 @@ fn check_typosquatting(py: Python, domain: &str, threshold: usize) -> PyResult<V
 // Accès aux constantes depuis Python
 // ════════════════════════════════════════════════════════════════════════════
 
-/// Retourne la version de bt-knife.
+/// Retourne la version de Donzark.
 #[pyfunction]
 fn get_version() -> &'static str {
     VERSION

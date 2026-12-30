@@ -114,9 +114,7 @@ def render_terminal(result: dict, quiet: bool = False):
         console.print(table)
 
     # ── Infos additionnelles par type ────────────────────────────────────
-    if target_type == "url":
-        _render_url_extras(result)
-    elif target_type == "ip":
+    if target_type == "ip":
         _render_ip_extras(result)
     elif target_type == "domain":
         _render_domain_extras(result)
@@ -126,12 +124,8 @@ def render_terminal(result: dict, quiet: bool = False):
         _render_pcap_extras(result)
     elif target_type == "log":
         _render_log_extras(result)
-    elif target_type == "email":
-        _render_email_extras(result)
     elif target_type == "cve":
         _render_cve_extras(result)
-    elif target_type == "reconstruction":
-        _render_reconstruction_extras(result)
     elif target_type == "netmon":
         _render_netmon_extras(result)
 
@@ -156,36 +150,6 @@ def render_terminal(result: dict, quiet: bool = False):
     # ── Durée ────────────────────────────────────────────────────────────
     duration = meta.get("scan_duration_ms", 0)
     console.print(f"\n[dim]Scan terminé en {duration}ms[/]")
-
-
-def _render_url_extras(result: dict):
-    """Affiche les détails supplémentaires pour une URL."""
-    # WHOIS / SSL
-    ssl_info = result.get("ssl", {})
-    whois_info = result.get("whois", {})
-    redirects = result.get("redirects", [])
-    typo = result.get("typosquatting", {})
-
-    info = Table.grid(padding=(0, 2))
-    info.add_column(justify="right", style="bold")
-    info.add_column()
-
-    if ssl_info.get("valid"):
-        info.add_row("SSL", f"{ssl_info.get('issuer', '')} | Expire dans {ssl_info.get('days_remaining', 0)} jours")
-    elif ssl_info.get("error"):
-        info.add_row("SSL", f"[red]Invalide[/]")
-
-    if redirects and len(redirects) > 1:
-        info.add_row("Redirections", " → ".join(redirects[:5]))
-
-    if typo.get("detected"):
-        matches = typo.get("matches", [])
-        info.add_row(
-            "Typosquatting",
-            f"[yellow]⚠️ Similaire à : {', '.join(m['legitimate_domain'] for m in matches[:3])}[/]",
-        )
-
-    console.print(Panel(info, title="[bold]Détails[/]", border_style="blue"))
 
 
 def _render_ip_extras(result: dict):
@@ -475,8 +439,14 @@ def _render_log_extras(result: dict):
     info.add_column(justify="right", style="bold", min_width=18)
     info.add_column()
     info.add_row("Fichier", result.get("target", {}).get("value", ""))
+    info.add_row("Format", str(log_stats.get("format", "generic")).upper())
     info.add_row("Taille", f"{log_stats.get('file_size', 0):,} octets")
-    info.add_row("Lignes totales", str(log_stats.get("total_lines", 0)))
+    if log_stats.get("format") == "evtx":
+        info.add_row("Événements EVTX", str(log_stats.get("event_count", log_stats.get("total_lines", 0))))
+        if log_stats.get("corrupt_records"):
+            info.add_row("Enregistrements corrompus", str(log_stats.get("corrupt_records")))
+    else:
+        info.add_row("Lignes totales", str(log_stats.get("total_lines", 0)))
     console.print(Panel(info, title="[bold cyan]📋 Résumé Log[/]", border_style="cyan"))
 
     # ── IOCs extraits ────────────────────────────────────────────────────
@@ -487,11 +457,18 @@ def _render_log_extras(result: dict):
         ioc_table.add_column("Valeur", min_width=40)
         ioc_table.add_column("Occurrences", justify="right", min_width=10)
 
-        # IPs
+        # IPs publiques
         ips_data = extracted.get("ips", {})
         if isinstance(ips_data, dict):
             for item in ips_data.get("top", [])[:10]:
                 ioc_table.add_row("🌐 IP", item.get("value", ""),
+                                 str(item.get("occurrences", 1)))
+
+        # IPs privées / internes (jamais envoyées aux APIs TI)
+        priv_ips_data = extracted.get("private_ips", {})
+        if isinstance(priv_ips_data, dict):
+            for item in priv_ips_data.get("top", [])[:10]:
+                ioc_table.add_row("🏠 IP privée", item.get("value", ""),
                                  str(item.get("occurrences", 1)))
 
         # URLs
@@ -548,90 +525,6 @@ def _render_log_extras(result: dict):
                 str(t.get("occurrences", 0)),
             )
         console.print(threat_table)
-
-
-def _render_email_extras(result: dict):
-    """Affiche les détails pour l'analyse email."""
-    target = result.get("target", {})
-
-    # ── Header email ─────────────────────────────────────────────────────
-    info = Table.grid(padding=(0, 2))
-    info.add_column(justify="right", style="bold", min_width=14)
-    info.add_column()
-    info.add_row("Email", target.get("value", ""))
-    info.add_row("Domaine", target.get("domain", ""))
-    info.add_row("Local Part", target.get("local_part", ""))
-    console.print(Panel(info, title="[bold cyan]📧 Analyse Email[/]", border_style="cyan"))
-
-    # ── Sécurité email (SPF/DKIM/DMARC) ─────────────────────────────────
-    sec = result.get("email_security", {})
-    if sec:
-        sec_table = Table(title="Sécurité Email", show_header=True, header_style="bold cyan")
-        sec_table.add_column("Protocole", min_width=10)
-        sec_table.add_column("Status", min_width=8)
-        sec_table.add_column("Détails", min_width=40)
-
-        spf = sec.get("spf", {})
-        dkim = sec.get("dkim", {})
-        dmarc = sec.get("dmarc", {})
-
-        spf_found = spf.get("found", False)
-        sec_table.add_row("SPF",
-                         f"[green]✅ Trouvé[/]" if spf_found else "[red]❌ Absent[/]",
-                         (spf.get("record", "—"))[:60])
-
-        dkim_found = dkim.get("found", False)
-        sel = dkim.get("selector", "—")
-        sec_table.add_row("DKIM",
-                         f"[green]✅ Trouvé[/]" if dkim_found else "[red]❌ Absent[/]",
-                         f"Sélecteur: {sel}" if dkim_found else "Aucun sélecteur trouvé")
-
-        dmarc_found = dmarc.get("found", False)
-        sec_table.add_row("DMARC",
-                         f"[green]✅ Trouvé[/]" if dmarc_found else "[red]❌ Absent[/]",
-                         (dmarc.get("record", "—"))[:60])
-
-        console.print(sec_table)
-
-    # ── MX ───────────────────────────────────────────────────────────────
-    mx = result.get("mx", {})
-    if isinstance(mx, dict) and mx.get("records"):
-        mx_info = Table.grid(padding=(0, 2))
-        mx_info.add_column(justify="right", style="bold", min_width=14)
-        mx_info.add_column()
-        for rec in mx["records"][:5]:
-            if isinstance(rec, dict):
-                mx_info.add_row(f"Priorité {rec.get('priority', '?')}", rec.get("exchange", ""))
-            else:
-                mx_info.add_row("MX", str(rec))
-        console.print(Panel(mx_info, title="[bold]📨 Enregistrements MX[/]", border_style="blue"))
-
-    # ── Vérifications ────────────────────────────────────────────────────
-    checks = Table.grid(padding=(0, 2))
-    checks.add_column(justify="right", style="bold", min_width=14)
-    checks.add_column()
-
-    disp = result.get("disposable", {})
-    if isinstance(disp, dict):
-        is_disp = disp.get("is_disposable", False)
-        checks.add_row("Jetable", f"[red]⚠️ OUI[/]" if is_disp else "[green]✅ Non[/]")
-
-    hibp = result.get("hibp", {})
-    if isinstance(hibp, dict):
-        breaches = hibp.get("breach_count", 0)
-        if breaches > 0:
-            names = ", ".join(hibp.get("breach_names", [])[:5])
-            checks.add_row("HIBP", f"[red]☠️ {breaches} fuite(s) : {names}[/]")
-        else:
-            checks.add_row("HIBP", "[green]✅ Aucune fuite connue[/]")
-
-    age = result.get("domain_age", {})
-    if isinstance(age, dict) and age.get("age_days") is not None:
-        days = age["age_days"]
-        style = "red" if days < 30 else ("yellow" if days < 90 else "green")
-        checks.add_row("Âge domaine", f"[{style}]{days} jours[/]")
-
-    console.print(Panel(checks, title="[bold]🔍 Vérifications[/]", border_style="yellow"))
 
 
 def _parse_cpe(cpe_str: str) -> dict:
@@ -940,7 +833,7 @@ def render_html(result: dict) -> str:
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>bt-knife Report — {safe_target_value}</title>
+<title>Donzark Report — {safe_target_value}</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
   * {{ margin: 0; padding: 0; box-sizing: border-box; }}
@@ -970,7 +863,7 @@ def render_html(result: dict) -> str:
 <body>
 <div class="container">
   <div class="header">
-    <h1>🛡️ bt-knife — {safe_target_type} Analysis Report</h1>
+    <h1>Donzark — {safe_target_type} Analysis Report</h1>
     <div class="meta">
       <span>📌 <strong>{safe_target_value}</strong></span>
       <span>📅 {safe_scan_date}</span>
@@ -1056,7 +949,7 @@ def report(result: dict, format: str = "terminal", save_path: str = None, quiet:
     elif format == "html":
         output = render_html(result)
         if not save_path:
-            save_path = "bt-knife-report.html"
+            save_path = "donzark-report.html"
     else:
         log.error("Format de sortie non supporté : %s", format)
         output = render_json(result)
@@ -1095,209 +988,6 @@ SEVERITY_ICONS = {
     "LOW": "🔵",
     "INFO": "⚪",
 }
-
-
-def _render_reconstruction_extras(result: dict):
-    """Affiche le rapport de reconstitution d'attaque."""
-    summary = result.get("summary", {})
-    risk = result.get("risk", {})
-    actors = result.get("actors", [])
-    phases = result.get("phases", {})
-    mitre = result.get("mitre_coverage", [])
-    timeline = result.get("timeline", [])
-    recommendations = result.get("recommendations", [])
-
-    # ── 1. Résumé de l'attaque ─────────────────────────────────────────
-    info = Table.grid(padding=(0, 2))
-    info.add_column(justify="right", style="bold")
-    info.add_column()
-
-    info.add_row("Événements totaux", str(summary.get("total_events", 0)))
-    info.add_row("Acteurs identifiés", str(summary.get("actors_count", 0)))
-    info.add_row("Phases détectées", str(summary.get("phases_detected", 0)))
-    info.add_row("Tactiques MITRE", str(summary.get("mitre_tactics_covered", 0)))
-
-    # Compteurs de sévérité
-    sev = summary.get("severity_counts", {})
-    sev_parts = []
-    for level in ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]:
-        cnt = sev.get(level, 0)
-        if cnt > 0:
-            icon = SEVERITY_ICONS.get(level, "")
-            sev_parts.append(f"{icon} {cnt} {level}")
-    if sev_parts:
-        info.add_row("Sévérité", "  ".join(sev_parts))
-
-    # Type d'événements
-    evt_types = summary.get("event_type_counts", {})
-    type_parts = []
-    type_icons = {"network": "🌐", "sigma": "📏", "snort": "🛡️", "ioc": "🔗", "threat": "⚠️"}
-    for t, c in sorted(evt_types.items(), key=lambda x: x[1], reverse=True):
-        icon = type_icons.get(t, "📌")
-        type_parts.append(f"{icon} {c} {t}")
-    if type_parts:
-        info.add_row("Sources", "  ".join(type_parts))
-
-    risk_level = risk.get("level", "UNKNOWN")
-    risk_color = SEVERITY_COLORS.get(risk_level, "white")
-    risk_score = risk.get("score", 0.0)
-    bar_filled = int(risk_score * 20)
-    bar = "█" * bar_filled + "░" * (20 - bar_filled)
-    info.add_row("Score de risque", f"[{risk_color}]{bar} {risk_score:.2f} {risk_level}[/]")
-
-    console.print(Panel(
-        info,
-        title="[bold red]🎯 Résumé de l'attaque[/]",
-        border_style="red",
-        expand=True,
-    ))
-
-    # ── 2. Acteurs identifiés ────────────────────────────────────────
-    if actors:
-        actors_table = Table(
-            title="🎭 Acteurs Identifiés",
-            show_header=True,
-            header_style="bold cyan",
-        )
-        actors_table.add_column("IP", min_width=16)
-        actors_table.add_column("Rôle", min_width=14)
-        actors_table.add_column("→ Source", justify="right")
-        actors_table.add_column("← Dest", justify="right")
-        actors_table.add_column("Total", justify="right")
-        actors_table.add_column("Crit.", justify="right")
-        actors_table.add_column("High", justify="right")
-
-        for actor in actors[:15]:
-            role = actor.get("role", "")
-            crit = actor.get("critical", 0)
-            high = actor.get("high", 0)
-            actors_table.add_row(
-                actor.get("ip", ""),
-                role,
-                str(actor.get("as_source", 0)),
-                str(actor.get("as_dest", 0)),
-                str(actor.get("total_events", 0)),
-                f"[red]{crit}[/]" if crit else "0",
-                f"[yellow]{high}[/]" if high else "0",
-            )
-
-        console.print(actors_table)
-
-    # ── 3. Couverture MITRE ATT&CK ──────────────────────────────────
-    if mitre:
-        mitre_table = Table(
-            title="🗺️ Couverture MITRE ATT&CK",
-            show_header=True,
-            header_style="bold cyan",
-        )
-        mitre_table.add_column("Tactique", min_width=22)
-        mitre_table.add_column("Phase Kill Chain", min_width=24)
-        mitre_table.add_column("Événements", justify="right")
-        mitre_table.add_column("Techniques", min_width=16)
-        mitre_table.add_column("Sév. Max", min_width=10)
-
-        for entry in mitre:
-            sev = entry.get("max_severity", "INFO")
-            sev_icon = SEVERITY_ICONS.get(sev, "")
-            sev_color = SEVERITY_COLORS.get(sev, "white")
-            techniques = ", ".join(entry.get("techniques", [])) or "—"
-            mitre_table.add_row(
-                entry.get("tactic", ""),
-                entry.get("phase", ""),
-                str(entry.get("event_count", 0)),
-                techniques,
-                f"[{sev_color}]{sev_icon} {sev}[/]",
-            )
-
-        console.print(mitre_table)
-
-    # ── 4. Phases de l'attaque ────────────────────────────────────────
-    if phases:
-        for phase_name, phase_data in phases.items():
-            events_list = phase_data.get("events", [])
-            sev_max = phase_data.get("severity_max", "INFO")
-            sev_icon = SEVERITY_ICONS.get(sev_max, "")
-            sev_color = SEVERITY_COLORS.get(sev_max, "white")
-
-            phase_table = Table(
-                show_header=True,
-                header_style="bold",
-                title_style="bold",
-            )
-            phase_table.add_column("Sév.", min_width=4)
-            phase_table.add_column("Type", min_width=8)
-            phase_table.add_column("Événement", min_width=40)
-            phase_table.add_column("Source", min_width=16)
-            phase_table.add_column("Dest", min_width=16)
-            phase_table.add_column("MITRE")
-
-            for evt in events_list[:8]:
-                evt_sev = evt.get("severity", "INFO")
-                evt_icon = SEVERITY_ICONS.get(evt_sev, "")
-                evt_color = SEVERITY_COLORS.get(evt_sev, "white")
-                phase_table.add_row(
-                    f"[{evt_color}]{evt_icon}[/]",
-                    evt.get("type", ""),
-                    evt.get("title", "")[:55],
-                    evt.get("src", ""),
-                    evt.get("dst", ""),
-                    evt.get("mitre", ""),
-                )
-
-            console.print(Panel(
-                phase_table,
-                title=f"[bold]{phase_name}[/] — {phase_data.get('event_count', 0)} événements [{sev_color}]{sev_icon} {sev_max}[/]",
-                border_style="blue",
-            ))
-
-    # ── 5. Timeline chronologique ───────────────────────────────────
-    if timeline:
-        tl_table = Table(
-            title="📅 Timeline Chronologique (top événements)",
-            show_header=True,
-            header_style="bold cyan",
-        )
-        tl_table.add_column("#", justify="right", min_width=3)
-        tl_table.add_column("Sév.", min_width=4)
-        tl_table.add_column("Type", min_width=8)
-        tl_table.add_column("Événement", min_width=40)
-        tl_table.add_column("Source", min_width=16)
-        tl_table.add_column("Dest", min_width=16)
-        tl_table.add_column("Phase", min_width=18)
-
-        for i, evt in enumerate(timeline[:25], 1):
-            sev = evt.get("severity", "INFO")
-            sev_icon = SEVERITY_ICONS.get(sev, "")
-            sev_color = SEVERITY_COLORS.get(sev, "white")
-            tl_table.add_row(
-                str(i),
-                f"[{sev_color}]{sev_icon}[/]",
-                evt.get("event_type", ""),
-                evt.get("title", "")[:55],
-                evt.get("source", ""),
-                evt.get("dest", ""),
-                evt.get("phase", "")[:22],
-            )
-
-        console.print(tl_table)
-
-    # ── 6. Recommandations ───────────────────────────────────────────
-    if recommendations:
-        recs_parts = []
-        for rec in recommendations:
-            phase = rec.get("phase", "")
-            actions = rec.get("actions", [])
-            recs_parts.append(f"  [bold]{phase}[/]")
-            for action in actions:
-                recs_parts.append(f"    • {action}")
-            recs_parts.append("")
-
-        if recs_parts:
-            console.print(Panel(
-                "\n".join(recs_parts),
-                title="[bold green]💡 Recommandations[/]",
-                border_style="green",
-            ))
 
 
 # ══════════════════════════════════════════════════════════════════════════════

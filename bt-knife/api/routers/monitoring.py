@@ -113,5 +113,5 @@ async def export_result(payload: ExportRequest) -> Response:
     return Response(
         content=content,
         media_type=media_type,
-        headers={"Content-Disposition": f'attachment; filename="bt-knife-export.{ext}"'},
+        headers={"Content-Disposition": f'attachment; filename="donzark-export.{ext}"'},
     )

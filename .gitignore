@@ -51,7 +51,10 @@ reports/
 
 # API / Runtime / Frontend
 .bt-knife-api.token
+.donzark-api.token
+*.token
 bt-knife-watch-state.json
+donzark-watch-state.json
 *.db
 *.db-wal
 *.db-shm
@@ -60,10 +63,14 @@ bt-knife-web/dist/
 bt-knife-web/tsconfig.tsbuildinfo
 !bt-knife-web/index.html
 
+# Detection rules runtime sync state & heavy downloaded Snort packs
+**/.sync_state.json
+bt-knife/snort_rules/*/
+
 # Moteur comportemental (jeux de données lourds et artefacts temporaires)
-moteur comportementale/data/
-moteur comportementale/out_*/
-moteur comportementale/cache_*.pkl
-moteur comportementale/res_*.pkl
-moteur comportementale/auth_*.log
-moteur comportementale/evenements.jsonl
+behavioral_engine/data/
+behavioral_engine/out_*/
+behavioral_engine/cache_*.pkl
+behavioral_engine/res_*.pkl
+behavioral_engine/auth_*.log
+behavioral_engine/evenements.jsonl

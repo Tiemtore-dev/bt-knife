@@ -28,7 +28,7 @@ export function NetMonPage({
   // Watch state
   const [watches, setWatches] = useState<WatchTask[]>([]);
   const [watchName, setWatchName] = useState("Surveillance IOCs");
-  const [watchTargets, setWatchTargets] = useState("8.8.8.8\nhttps://example.com");
+  const [watchTargets, setWatchTargets] = useState("8.8.8.8\nexample.com");
   const [watchInterval, setWatchInterval] = useState(300);
   const [watchLoading, setWatchLoading] = useState(false);
   const [watchError, setWatchError] = useState<string | null>(null);
@@ -316,7 +316,7 @@ export function NetMonPage({
 
             <div className="field">
               <label className="field-label" htmlFor="watch-targets">
-                Cibles à surveiller (IP, URL ou domaine — une par ligne)
+                Cibles à surveiller (IP ou domaine — une par ligne)
               </label>
               <textarea
                 id="watch-targets"
