@@ -41,18 +41,16 @@ La commande `donzark` donne accès aux outils d’analyse. `donzark-api` lance l
 
 ## Démarrage rapide
 
-```bash
-git clone https://github.com/Tiemtore-dev/donzark.git && cd donzark/donzark
-```
-
-Suivez les [étapes de compilation locale](#3-installation--compilation-multi-os), puis exécutez ces commandes depuis `donzark/`, avec l’environnement virtuel activé.
+Installez les [prérequis](#3-installation--compilation-multi-os), puis lancez ces commandes.
 
 ```bash
-donzark --help
-donzark status
+git clone https://github.com/Tiemtore-dev/donzark.git
+cd donzark
+python setup_donzark.py
+python setup_donzark.py --serve
 ```
 
-Copiez `.env.example` vers `.env` si vous souhaitez configurer les sources de renseignement sur les menaces. Exécutez `donzark update-rules` pour synchroniser les règles.
+Ouvrez ensuite `http://127.0.0.1:8000/`. Sur macOS ou Linux, utilisez `python3` si c’est le nom de votre commande Python.
 
 ---
 
@@ -134,51 +132,19 @@ donzark/
 ## 3. Installation & compilation multi-OS
 
 ### Prérequis
-- **Python 3.10+** (la CI utilise Python 3.12)
-- **Rust et Cargo** pour compiler les extensions PyO3
-- **Node.js 22 LTS (à partir de 22.13) et npm** pour l’interface Web
+
+- **Python 3.10 ou plus récent**
+- **Rust et Cargo** pour compiler les extensions natives
+- **Node.js 22.13 ou plus récent et npm** pour compiler l’interface Web
 - **Windows.** Installez Microsoft C++ Build Tools pour compiler les extensions natives.
 
-### Compiler depuis les sources
+### Installer depuis les sources
 
-Exécutez ces étapes depuis `donzark/`, le dossier qui contient `Cargo.toml` et `pyproject.toml`. Si un environnement Conda est actif, désactivez-le avant d’activer `.venv`.
+Depuis la racine clonée, `python setup_donzark.py` crée ou réutilise `donzark/.venv`, installe Donzark avec le support YARA et PCAP, compile les six extensions Rust utilisées et construit l’interface Web. Ajoutez `--full` pour installer les dépendances optionnelles de triage de fichiers. Certaines, comme `ssdeep`, peuvent demander des bibliothèques système.
 
-**macOS / Linux :**
+`python setup_donzark.py --serve` lance le serveur installé dans cet environnement. Vous pouvez aussi lancer `donzark-api` ou `donzark serve` après avoir activé le venv. Au démarrage depuis le dépôt source, les deux commandes reconstruisent l’interface si le build manque ou si les sources Web ont changé. Lors d’une reconstruction, les dépendances npm sont réinstallées si elles manquent ou si `package-lock.json` a changé.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e . maturin && (
-  for engine in utils_rs cache_rs log_analyzer_rs ioc_export_rs sigma_rs snort_rs; do
-    (cd "engines/$engine" && maturin develop --release --locked) || exit 1
-  done
-)
-```
-
-**Windows (PowerShell) :**
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e . maturin
-if ($LASTEXITCODE -eq 0) {
-  foreach ($engine in 'utils_rs', 'cache_rs', 'log_analyzer_rs', 'ioc_export_rs', 'sigma_rs', 'snort_rs') {
-    Push-Location "engines/$engine"
-    try {
-      maturin develop --release --locked
-    } finally {
-      Pop-Location
-    }
-    if ($LASTEXITCODE -ne 0) { break }
-  }
-}
-```
-
-Pour activer l’analyse YARA, installez `yara-python` avec `python -m pip install yara-python`. Pour l’analyse PCAP et les autres dépendances de triage optionnelles, exécutez `python -m pip install -e ".[full]"`. Certains paquets comme `ssdeep` peuvent nécessiter des bibliothèques système.
-
-### Compiler et lancer l’interface Web
-
-Dans `donzark-web/`, exécutez `npm ci` puis `npm run build`. Une fois le build réussi, revenez dans `donzark/` et exécutez `donzark-api --host 127.0.0.1 --port 8000` avec l’environnement Python toujours actif. Ouvrez ensuite `http://127.0.0.1:8000/`.
+Copiez `donzark/.env.example` vers `donzark/.env` si vous souhaitez configurer les sources de renseignement sur les menaces. La commande `donzark update-rules` sert à synchroniser les règles.
 
 ---
 

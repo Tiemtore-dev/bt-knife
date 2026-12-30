@@ -10,7 +10,7 @@ This subdirectory contains the Python package, FastAPI backend, detection rule s
 
 ## Quick commands
 
-[Build from source](../README.md#3-installation--cross-platform-build), then run the commands from this directory with the Python environment active.
+[Install from source](../README.md#3-installation--cross-platform-build) by running `python setup_donzark.py` from the repository root. Use the same script with `--serve` to start the installed server, or activate the Python environment and use these commands from this directory.
 
 ```bash
 # CLI help, rules sync & system status

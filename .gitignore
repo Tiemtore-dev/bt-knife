@@ -60,6 +60,7 @@ donzark-watch-state.json
 *.db-shm
 node_modules/
 donzark-web/dist/
+donzark-web/.donzark-build/
 donzark-web/tsconfig.tsbuildinfo
 !donzark-web/index.html
 

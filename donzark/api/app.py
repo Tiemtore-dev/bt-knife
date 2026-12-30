@@ -8,6 +8,7 @@ et sert l'interface Web React compilée (donzark-web/dist) lorsque présente.
 from __future__ import annotations
 
 import os
+import subprocess
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -32,6 +33,8 @@ from api.state import EngineRegistry, JobManager, ScanHistoryStore, WatchManager
 from config import BASE_DIR
 from core.logger import log
 from core.utils import VERSION
+from core.web_build import ensure_frontend
+from sources import is_offline
 
 DEFAULT_WEB_DIST = BASE_DIR.parent / "donzark-web" / "dist"
 
@@ -166,7 +169,7 @@ def create_app(
                     "docs": "/docs",
                     "health": "/api/v1/health",
                     "web_ui_built": False,
-                    "hint": "Exécutez 'npm run build' dans donzark-web/ pour servir l'interface Web sur /",
+                    "hint": "Depuis le dépôt source, lancez 'donzark-api' pour compiler et servir l'interface Web.",
                 }
             )
 
@@ -183,6 +186,12 @@ def run_server(
     preload: bool = True,
 ) -> None:
     """Lance le serveur HTTP Uvicorn pour l'API Donzark."""
+    if not os.getenv("BT_KNIFE_WEB_DIST", "").strip():
+        try:
+            ensure_frontend(DEFAULT_WEB_DIST.parent, offline=is_offline())
+        except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+            raise SystemExit(f"Compilation de l’interface Donzark impossible. {exc}") from exc
+
     if not preload:
         os.environ["BT_KNIFE_NO_PRELOAD"] = "1"
     from api.security import TOKEN_FILE_PATH

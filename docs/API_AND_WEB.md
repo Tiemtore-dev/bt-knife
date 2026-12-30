@@ -18,31 +18,22 @@ Interface Web React/TypeScript et API REST FastAPI pour **Donzark** *(ancienneme
 
 ## Démarrage rapide
 
-### 1. Compiler le frontend (une seule fois ou après modification UI)
+Depuis la racine du dépôt, lancez l’installation puis le serveur avec le même script Python sous Windows, macOS et Linux.
 
 ```bash
-cd donzark-web
-npm ci
-npm run build
+python setup_donzark.py
+python setup_donzark.py --serve
 ```
 
-### 2. Lancer l'API + l'interface Web (port 8000)
+Ouvrez `http://127.0.0.1:8000` pour l’interface Web ou `http://127.0.0.1:8000/docs` pour Swagger UI. Le lancement via `donzark-api` ou `donzark serve` relance la compilation si les sources Web ont changé ou si le build manque. Si vous fournissez déjà un dossier compilé avec `BT_KNIFE_WEB_DIST`, le serveur utilise ce dossier directement.
 
-```bash
-cd donzark
-source .venv/bin/activate
-python main.py serve
-```
-
-Ouvrir `http://127.0.0.1:8000` (UI Web) ou `http://127.0.0.1:8000/docs` (Swagger UI).
-
-Options disponibles :
+Options des commandes installées `donzark-api` et `donzark serve` :
 - `--host 127.0.0.1` (défaut : loopback uniquement)
 - `--port 8000`
 - `--reload` (rechargement automatique en développement)
 - `--no-preload` (désactive le préchauffage asynchrone des règles Sigma/Snort/YARA au démarrage)
 
-### 3. Mode développement frontend (Hot Reload)
+### Mode développement frontend (Hot Reload)
 
 Dans un second terminal :
 
