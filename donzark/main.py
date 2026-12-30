@@ -69,54 +69,6 @@ async def cmd_file(args):
     report(result, format=args.format, save_path=args.output, quiet=args.quiet)
 
 
-async def cmd_ip(args):
-    """Analyse une adresse IP."""
-    from modules.ip_analyzer import analyze_ip
-    from core.reporter import report
-    from modules.ioc_exporter import export_iocs
-    from core.utils import is_valid_ip
-
-    if not is_valid_ip(args.target):
-        console.print(f"[yellow]⚠️ '{args.target}' n'est pas une IP valide.[/]")
-        return
-
-    result = await analyze_ip(args.target, timeout=args.timeout)
-    report(result, format=args.format, save_path=args.output, quiet=args.quiet)
-
-    if args.export:
-        export_output = export_iocs(result, format=args.export)
-        export_path = args.export_file or f"donzark-export.{args.export}"
-        with open(export_path, "w", encoding="utf-8") as f:
-            f.write(export_output)
-        log.info("📤 Export %s → %s", args.export.upper(), export_path)
-
-
-async def cmd_domain(args):
-    """Analyse un domaine."""
-    from modules.domain_analyzer import analyze_domain
-    from core.reporter import report
-    from modules.ioc_exporter import export_iocs
-
-    result = await analyze_domain(args.target, timeout=args.timeout)
-    report(result, format=args.format, save_path=args.output, quiet=args.quiet)
-
-    if args.export:
-        export_output = export_iocs(result, format=args.export)
-        export_path = args.export_file or f"donzark-export.{args.export}"
-        with open(export_path, "w", encoding="utf-8") as f:
-            f.write(export_output)
-        log.info("📤 Export %s → %s", args.export.upper(), export_path)
-
-
-async def cmd_hash(args):
-    """Recherche un hash."""
-    from modules.hash_lookup import analyze_hash
-    from core.reporter import report
-
-    result = await analyze_hash(args.target, timeout=args.timeout)
-    report(result, format=args.format, save_path=args.output, quiet=args.quiet)
-
-
 async def cmd_pcap(args):
     """Analyse un fichier PCAP/CAP/PCAPNG."""
     import os
@@ -182,70 +134,6 @@ async def cmd_watch(args):
         interval=args.interval or 3600,
         timeout=args.timeout,
     )
-
-
-async def cmd_bulk(args):
-    """Analyse en masse d'IOCs depuis un fichier texte."""
-    import os
-    from core.utils import is_valid_ip, is_valid_url, is_valid_domain, normalize_url
-    from core.reporter import report
-
-    if not os.path.exists(args.target):
-        console.print(f"[red]❌ Fichier introuvable : {args.target}[/]")
-        return
-
-    with open(args.target, "r", encoding="utf-8") as f:
-        iocs = [line.strip() for line in f if line.strip() and not line.startswith("#")]
-
-    if not iocs:
-        console.print("[yellow]⚠️ Aucun IOC trouvé dans le fichier.[/]")
-        return
-
-    max_iocs = args.max_iocs or 50
-    iocs = iocs[:max_iocs]
-    log.info("📋 Analyse en masse : %d IOCs depuis %s", len(iocs), args.target)
-
-    results = []
-    for ioc in iocs:
-        try:
-            if is_valid_ip(ioc):
-                from modules.ip_analyzer import analyze_ip
-                r = await analyze_ip(ioc, timeout=args.timeout)
-                r["_bulk_type"] = "ip"
-            elif is_valid_domain(ioc):
-                from modules.domain_analyzer import analyze_domain
-                r = await analyze_domain(ioc, timeout=args.timeout)
-                r["_bulk_type"] = "domain"
-            elif len(ioc) in (32, 40, 64, 128):
-                from modules.hash_lookup import analyze_hash
-                r = await analyze_hash(ioc, timeout=args.timeout)
-                r["_bulk_type"] = "hash"
-            else:
-                log.warning("Type inconnu pour '%s' — ignoré", ioc)
-                continue
-
-            risk = r.get("risk", {})
-            level = risk.get("level", "UNKNOWN")
-            score = risk.get("score", 0.0)
-            icon = {"CLEAN": "✅", "MALICIOUS": "☠️", "SUSPICIOUS": "⚠️"}.get(level, "❓")
-            console.print(f"  {icon} {ioc:50s} {level:12s} ({score:.2f})")
-            results.append(r)
-
-        except Exception as e:
-            console.print(f"  ❌ {ioc:50s} ERREUR: {e}")
-
-    # Résumé
-    total = len(results)
-    malicious = sum(1 for r in results if r.get("risk", {}).get("level") == "MALICIOUS")
-    suspicious = sum(1 for r in results if r.get("risk", {}).get("level") == "SUSPICIOUS")
-    console.print(f"\n[bold]Résumé : {total} analysés — ☠️ {malicious} MALICIOUS, ⚠️ {suspicious} SUSPICIOUS[/]")
-
-    # Sauvegarder si -o
-    if args.output:
-        import json
-        with open(args.output, "w", encoding="utf-8") as f:
-            json.dump(results, f, ensure_ascii=False, indent=2)
-        log.info("💾 Résultats bulk sauvegardés : %s", args.output)
 
 
 async def cmd_netmon(args):
@@ -323,21 +211,13 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Exemples d'utilisation :
-  [Analyse basique]
-  donzark ip 185.143.223.1 -f html -o out.html # Analyser une IP et exporter en HTML
-  donzark domain evil.com --export stix2     # Analyser un domaine et exporter en STIX 2.1
-  donzark hash 44d88612fea8a8f36de82e1278abb02f # Analyser un hash (MD5/SHA1/256/512)
-
   [Analyse de fichiers et réseau]
   donzark file malware.exe --format json     # Analyser un fichier (YARA, SSDeep, PE, OLE)
-  donzark pcap capture.pcap --auto-analyze   # Analyser un PCAP et extraire+analyser les IOCs
-  donzark log /var/log/nginx/access.log      # Analyser des logs avec les règles Sigma
-
-  [Analyse de masse]
-  donzark bulk iocs.txt                      # Analyser une liste d'IOCs depuis un fichier
+  donzark pcap capture.pcap --auto-analyze   # Analyser un PCAP et enrichir les IOCs extraits
+  donzark log /var/log/nginx/access.log      # Analyser des logs avec Sigma + enrichissement TI
 
   [Modes d'exécution spéciaux]
-  donzark --offline pcap capture.pcap        # Mode hors-ligne : AUCUNE donnée envoyée sur Internet
+  donzark --offline log /var/log/auth.log    # Mode hors-ligne : AUCUNE donnée envoyée sur Internet
   donzark watch targets.txt --interval 3600  # Mode surveillance : vérification toutes les heures
   donzark serve                              # Lancer l'API REST FastAPI + interface Web React
   donzark status                             # Afficher l'état de l'outil et des sources configurées
@@ -355,8 +235,6 @@ Exemples d'utilisation :
     )
     parser.add_argument("-o", "--output", help="Fichier de sortie")
     parser.add_argument("-t", "--timeout", type=int, default=10, help="Timeout par source en secondes (défaut: 10)")
-    parser.add_argument("--export", choices=["stix2", "misp", "csv"], help="Exporter les IOCs")
-    parser.add_argument("--export-file", help="Chemin du fichier d'export")
     parser.add_argument(
         "--offline",
         action="store_true",
@@ -369,18 +247,6 @@ Exemples d'utilisation :
     file_parser = subparsers.add_parser("file", help="Analyse un fichier")
     file_parser.add_argument("target", help="Chemin du fichier")
     file_parser.add_argument("--no-upload", action="store_true", help="Hash lookup uniquement (pas d'upload)")
-
-    # ── IP ───────────────────────────────────────────────────────────────
-    ip_parser = subparsers.add_parser("ip", help="Analyse une adresse IP")
-    ip_parser.add_argument("target", help="Adresse IP à analyser")
-
-    # ── Domain ───────────────────────────────────────────────────────────
-    domain_parser = subparsers.add_parser("domain", help="Analyse un domaine")
-    domain_parser.add_argument("target", help="Nom de domaine à analyser")
-
-    # ── Hash ─────────────────────────────────────────────────────────────
-    hash_parser = subparsers.add_parser("hash", help="Recherche un hash")
-    hash_parser.add_argument("target", help="Hash à rechercher (MD5/SHA1/SHA256/SHA512)")
 
     # ── PCAP ─────────────────────────────────────────────────────────────
     pcap_parser = subparsers.add_parser("pcap", help="Analyse un fichier PCAP/CAP/PCAPNG")
@@ -405,11 +271,6 @@ Exemples d'utilisation :
 
     # ── Status ───────────────────────────────────────────────────────────
     subparsers.add_parser("status", help="Affiche le statut de Donzark")
-
-    # ── Bulk ─────────────────────────────────────────────────────────────
-    bulk_parser = subparsers.add_parser("bulk", help="Analyse en masse d'IOCs depuis un fichier texte")
-    bulk_parser.add_argument("target", help="Fichier texte avec un IOC par ligne")
-    bulk_parser.add_argument("--max-iocs", type=int, default=50, help="Nombre max d'IOCs à analyser (défaut: 50)")
 
     # ── Netmon ──────────────────────────────────────────────────────────
     netmon_parser = subparsers.add_parser(
@@ -498,14 +359,10 @@ def main():
     # Mapping commandes
     commands = {
         "file": cmd_file,
-        "ip": cmd_ip,
-        "domain": cmd_domain,
-        "hash": cmd_hash,
         "pcap": cmd_pcap,
         "log": cmd_log,
         "watch": cmd_watch,
         "status": cmd_status,
-        "bulk": cmd_bulk,
         "netmon": cmd_netmon,
         "update-rules": cmd_update_rules,
         "serve": cmd_serve,

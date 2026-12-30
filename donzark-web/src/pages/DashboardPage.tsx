@@ -5,7 +5,7 @@ import {
   Cpu,
   Database,
   FileSearch,
-  Globe,
+  FileText,
   History,
   Network,
   RefreshCw,
@@ -95,10 +95,10 @@ export function DashboardPage({
   };
 
   const quickNav = [
-    { route: "analyzer" as const, label: "Analyseur IOC", desc: "IP, Domaine, Hash, Bulk & Extract", icon: Globe },
-    { route: "files" as const, label: "Fichiers & YARA", desc: "Hashes, PE/PDF/Office, entropie, 2 000+ règles YARA", icon: FileSearch },
-    { route: "pcap" as const, label: "PCAP & Snort IDS", desc: "Conversations réseau, DNS/HTTP, 7 448 règles Snort", icon: Network },
-    { route: "logs" as const, label: "Logs & Sigma", desc: "Extraction Rust mmap + 3 684 règles SigmaHQ", icon: ScrollText },
+    { route: "analyzer" as const, label: "Extracteur IOC", desc: "Extraction locale Rust (IP, URL, domaine, hash, Base64)", icon: FileText },
+    { route: "files" as const, label: "Fichiers & YARA", desc: "Hashes, PE/PDF/Office, entropie, 5 030 règles YARA", icon: FileSearch },
+    { route: "pcap" as const, label: "PCAP & Snort IDS", desc: "Conversations réseau, DNS/HTTP, 84 622 règles Snort", icon: Network },
+    { route: "logs" as const, label: "Logs & Sigma", desc: "Extraction Rust mmap + 4 947 règles Sigma + enrichissement TI", icon: ScrollText },
     { route: "behavioral" as const, label: "Comportement (UEBA)", desc: "Profils par entité, ML individuel, RBA & Sigma", icon: BrainCircuit },
     { route: "netmon" as const, label: "NetMon & Watch", desc: "Connexions actives, historique & surveillance continue", icon: Activity },
   ];
@@ -290,10 +290,10 @@ export function DashboardPage({
         {history.length === 0 ? (
           <div className="card-subtle split">
             <span style={{ fontSize: "var(--text-sm)", color: "var(--color-fg-muted)" }}>
-              Aucune analyse enregistrée pour le moment. Lancez un scan depuis l&apos;Analyseur IOC ou un autre module.
+              Aucune analyse enregistrée pour le moment. Lancez un scan de fichier, log, PCAP ou UEBA.
             </span>
-            <Button size="sm" onClick={() => onNavigate("analyzer")}>
-              Ouvrir l&apos;Analyseur
+            <Button size="sm" onClick={() => onNavigate("logs")}>
+              Analyser un log
             </Button>
           </div>
         ) : (

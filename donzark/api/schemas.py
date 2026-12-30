@@ -6,12 +6,9 @@ Validation stricte des entrées et contrats explicites pour la documentation Ope
 
 from __future__ import annotations
 
-import re
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-
-from core.utils import is_valid_domain, is_valid_hash, is_valid_ip
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ── Modèles de base ──────────────────────────────────────────────────────────
@@ -23,49 +20,7 @@ class AnalysisOptions(BaseModel):
     offline: Optional[bool] = Field(default=None, description="Force le mode hors-ligne pour cette requête")
 
 
-# ── Analyseurs IOC ───────────────────────────────────────────────────────────
-
-class IpAnalyzeRequest(AnalysisOptions):
-    ip: str = Field(..., min_length=7, max_length=45, description="Adresse IPv4 à analyser")
-
-    @field_validator("ip")
-    @classmethod
-    def validate_ip(cls, v: str) -> str:
-        val = v.strip()
-        if not is_valid_ip(val):
-            raise ValueError(f"Adresse IP invalide : '{val}'")
-        return val
-
-
-class DomainAnalyzeRequest(AnalysisOptions):
-    domain: str = Field(..., min_length=3, max_length=255, description="Nom de domaine à analyser")
-
-    @field_validator("domain")
-    @classmethod
-    def validate_domain(cls, v: str) -> str:
-        val = v.strip().lower()
-        if not is_valid_domain(val):
-            raise ValueError(f"Nom de domaine invalide : '{val}'")
-        return val
-
-
-class HashAnalyzeRequest(AnalysisOptions):
-    hash: str = Field(..., min_length=32, max_length=128, description="Hash MD5, SHA1, SHA256 ou SHA512")
-
-    @field_validator("hash")
-    @classmethod
-    def validate_hash(cls, v: str) -> str:
-        val = v.strip().lower()
-        if not is_valid_hash(val):
-            raise ValueError(f"Hash invalide (attendu MD5, SHA1, SHA256 ou SHA512) : '{val}'")
-        return val
-
-
-class BulkAnalyzeRequest(AnalysisOptions):
-    iocs: list[str] = Field(..., min_length=1, max_length=100, description="Liste d'IOCs (IP, URL, domaine, hash)")
-    max_iocs: int = Field(default=50, ge=1, le=100, description="Nombre maximum d'IOCs traités")
-    use_ml: bool = Field(default=False, description="Activer le ML pour les URLs du lot")
-
+# ── Extraction IOC ───────────────────────────────────────────────────────────
 
 class ExtractIocsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")

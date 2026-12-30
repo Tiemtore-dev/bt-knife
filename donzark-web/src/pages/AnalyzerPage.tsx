@@ -1,276 +1,100 @@
 import { useState } from "react";
-import {
-  FileText,
-  Globe,
-  Key,
-  Layers,
-  Search,
-  Tag,
-} from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import { api } from "../api/client";
-import type { GenericAnalysisResult } from "../types/btknife";
-import { ResultHeaderAndSources } from "../components/ResultHeaderAndSources";
-import { Button, ErrorAlert, RiskBadge, StatCard, TextField } from "../components/ui";
-
-type AnalyzerTab = "ip" | "domain" | "hash" | "bulk" | "extract";
-
-const TABS: Array<{ id: AnalyzerTab; label: string; icon: typeof Globe; placeholder?: string }> = [
-  { id: "ip", label: "IP", icon: Globe, placeholder: "185.143.223.1" },
-  { id: "domain", label: "Domaine", icon: Tag, placeholder: "example.com" },
-  { id: "hash", label: "Hash", icon: Key, placeholder: "44d88612fea8a8f36de82e1278abb02f" },
-  { id: "bulk", label: "Analyse Bulk", icon: Layers },
-  { id: "extract", label: "Extracteur IOC", icon: FileText },
-];
+import { Button, ErrorAlert } from "../components/ui";
 
 export function AnalyzerPage({
-  globalOffline,
   onStatusMessage,
 }: {
-  globalOffline: boolean;
+  globalOffline?: boolean;
   onStatusMessage: (msg: string) => void;
 }) {
-  const [tab, setTab] = useState<AnalyzerTab>("ip");
-  const [target, setTarget] = useState("");
-  const [bulkText, setBulkText] = useState("");
   const [extractText, setExtractText] = useState("");
-  const [maxBulk, setMaxBulk] = useState(50);
+  const [excludePrivateIps, setExcludePrivateIps] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<GenericAnalysisResult | null>(null);
   const [extracted, setExtracted] = useState<{
     iocs: Record<string, string[]>;
     base64_payloads: Array<{ encoded: string; decoded: string }>;
     counts: Record<string, number>;
   } | null>(null);
 
-  const runAnalysis = async (e?: React.FormEvent) => {
+  const runExtraction = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setError(null);
-    setResult(null);
     setExtracted(null);
 
-    if (tab === "bulk") {
-      const iocs = bulkText
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter((s) => s && !s.startsWith("#"));
-      if (iocs.length === 0) {
-        setError("Saisissez au moins un IOC (une cible par ligne).");
-        return;
-      }
-      setLoading(true);
-      try {
-        const res = await api.analyzeBulk({
-          iocs,
-          max_iocs: maxBulk,
-          use_ml: false,
-          offline: globalOffline ? true : null,
-        });
-        setResult(res);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Erreur analyse bulk");
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
-    if (tab === "extract") {
-      if (!extractText.trim()) {
-        setError("Collez du texte brut pour extraire les IOCs.");
-        return;
-      }
-      setLoading(true);
-      try {
-        const res = await api.extractIocs({ text: extractText });
-        setExtracted(res);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Erreur d'extraction");
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
-    const val = target.trim();
-    if (!val) {
-      setError("Veuillez saisir une cible à analyser.");
+    if (!extractText.trim()) {
+      setError("Collez du texte brut pour extraire les IOCs.");
       return;
     }
 
     setLoading(true);
     try {
-      const offline = globalOffline ? true : null;
-      let res: GenericAnalysisResult;
-      switch (tab) {
-        case "ip":
-          res = await api.analyzeIp({ ip: val, offline });
-          break;
-        case "domain":
-          res = await api.analyzeDomain({ domain: val, offline });
-          break;
-        case "hash":
-          res = await api.analyzeHash({ hash: val, offline });
-          break;
-      }
-      setResult(res);
+      const res = await api.extractIocs({
+        text: extractText,
+        exclude_private_ips: excludePrivateIps,
+      });
+      setExtracted(res);
+      const total = Object.values(res.counts || {}).reduce((acc, n) => acc + n, 0);
+      onStatusMessage(`${total} IOC(s) extrait(s).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur lors de l'analyse");
+      setError(err instanceof Error ? err.message : "Erreur d'extraction");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleBulkFileLoad = async (file: File | null) => {
-    if (!file) return;
-    const text = await file.text();
-    setBulkText(text);
-  };
-
-  const sendExtractedToBulk = () => {
-    if (!extracted) return;
-    const all = [
-      ...(extracted.iocs.ipv4 || []),
-      ...(extracted.iocs.domain || []),
-      ...(extracted.iocs.md5 || []),
-      ...(extracted.iocs.sha256 || []),
-    ];
-    setBulkText(Array.from(new Set(all)).join("\n"));
-    setTab("bulk");
-    setExtracted(null);
-  };
-
-  const activeTabInfo = TABS.find((t) => t.id === tab)!;
-
   return (
     <div className="stack-lg">
       <div className="stack" style={{ gap: "0.25rem" }}>
         <h1 style={{ fontSize: "var(--text-2xl)", fontWeight: 700, margin: 0 }}>
-          Analyseur IOC &amp; Threat Intelligence
+          Extracteur IOC
         </h1>
         <p style={{ margin: 0, color: "var(--color-fg-muted)", fontSize: "var(--text-sm)" }}>
-          Interrogation parallèle des 12 sources TI, DNS/WHOIS/SSL, analyse bulk et extraction Rust.
+          Extraction locale d&apos;indicateurs (IP, domaines, URLs, emails, hashes, clés registre, chemins Windows) et décodage Base64 via le moteur Rust <code className="mono">utils_rs</code>. Aucun appel réseau sortant.
         </p>
       </div>
 
       <div className="card stack">
-        <div className="tablist" role="tablist" aria-label="Types d'analyse IOC">
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            const selected = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                className="tab-btn"
-                onClick={() => {
-                  setTab(t.id);
-                  setError(null);
-                }}
-              >
-                <Icon size={15} aria-hidden="true" />
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <form className="stack" onSubmit={(e) => void runAnalysis(e)}>
-          {tab === "bulk" ? (
-            <>
-              <div className="field">
-                <label className="field-label" htmlFor="bulk-textarea">
-                  Liste d&apos;IOCs (un par ligne : IP, domaine ou hash)
-                </label>
-                <textarea
-                  id="bulk-textarea"
-                  className="textarea"
-                  value={bulkText}
-                  onChange={(e) => setBulkText(e.target.value)}
-                  placeholder={"8.8.8.8\nexample.com\n44d88612fea8a8f36de82e1278abb02f"}
-                />
-              </div>
-              <div className="split">
-                <div className="cluster">
-                  <label className="btn" data-variant="secondary" data-size="sm" style={{ cursor: "pointer" }}>
-                    Importer un .txt
-                    <input
-                      type="file"
-                      accept=".txt,.csv,.log"
-                      className="visually-hidden"
-                      onChange={(e) => void handleBulkFileLoad(e.target.files?.[0] || null)}
-                    />
-                  </label>
-                  <label className="cluster" style={{ fontSize: "var(--text-sm)" }}>
-                    <span>Max IOCs :</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={maxBulk}
-                      onChange={(e) => setMaxBulk(Number(e.target.value) || 50)}
-                      className="input"
-                      style={{ inlineSize: "5.5rem", minBlockSize: "var(--control-sm)" }}
-                    />
-                  </label>
-                </div>
-                <Button type="submit" loading={loading} loadingLabel="Analyse en masse" icon={<Search size={15} />}>
-                  Analyser le lot
-                </Button>
-              </div>
-            </>
-          ) : tab === "extract" ? (
-            <>
-              <div className="field">
-                <label className="field-label" htmlFor="extract-textarea">
-                  Texte brut / email / alerte à parser (extraction Rust `utils_rs`)
-                </label>
-                <textarea
-                  id="extract-textarea"
-                  className="textarea"
-                  value={extractText}
-                  onChange={(e) => setExtractText(e.target.value)}
-                  placeholder="Collez du texte contenant des IPs, URLs, domaines, emails, hashes ou chaînes Base64..."
-                />
-              </div>
-              <div>
-                <Button type="submit" loading={loading} loadingLabel="Extraction des IOCs" icon={<Search size={15} />}>
-                  Extraire les IOCs
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="two-col-grid" style={{ gridTemplateColumns: "1fr auto", alignItems: "end" }}>
-                <TextField
-                  label={`Cible (${activeTabInfo.label})`}
-                  placeholder={activeTabInfo.placeholder}
-                  value={target}
-                  onChange={(e) => setTarget(e.target.value)}
-                  required
-                />
-                <Button type="submit" loading={loading} loadingLabel="Analyse en cours" icon={<Search size={15} />}>
-                  Analyser
-                </Button>
-              </div>
-            </>
-          )}
+        <form className="stack" onSubmit={(e) => void runExtraction(e)}>
+          <div className="field">
+            <label className="field-label" htmlFor="extract-textarea">
+              Texte brut / alerte / extrait de log à analyser
+            </label>
+            <textarea
+              id="extract-textarea"
+              className="textarea"
+              value={extractText}
+              onChange={(e) => setExtractText(e.target.value)}
+              placeholder="Collez du texte contenant des IPs, URLs, domaines, emails, hashes ou chaînes Base64..."
+            />
+          </div>
+          <div className="split" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
+            <label className="cluster" style={{ fontSize: "var(--text-sm)", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={excludePrivateIps}
+                onChange={(e) => setExcludePrivateIps(e.target.checked)}
+              />
+              <span>Exclure les adresses IP privées (RFC 1918)</span>
+            </label>
+            <Button type="submit" loading={loading} loadingLabel="Extraction des IOCs" icon={<Search size={15} />}>
+              Extraire les IOCs
+            </Button>
+          </div>
         </form>
 
-        {error && <ErrorAlert message={error} onRetry={() => void runAnalysis()} />}
+        {error && <ErrorAlert message={error} onRetry={() => void runExtraction()} />}
       </div>
 
       {extracted && (
         <div className="card stack">
-          <div className="split">
+          <div className="cluster" style={{ gap: "0.5rem" }}>
+            <FileText size={18} aria-hidden="true" style={{ color: "var(--color-accent)" }} />
             <h2 style={{ fontSize: "var(--text-lg)", fontWeight: 600, margin: 0 }}>
               IOCs extraits
             </h2>
-            <Button size="sm" variant="secondary" onClick={sendExtractedToBulk}>
-              Envoyer vers l&apos;analyse Bulk
-            </Button>
           </div>
           <div className="auto-grid">
             {Object.entries(extracted.iocs).map(([kind, values]) => (
@@ -305,155 +129,6 @@ export function AnalyzerPage({
           )}
         </div>
       )}
-
-      {result && (
-        <div className="stack">
-          <ResultHeaderAndSources result={result} onStatusMessage={onStatusMessage} />
-          <AnalyzerSpecificDetails result={result} />
-        </div>
-      )}
     </div>
   );
-}
-
-function AnalyzerSpecificDetails({ result }: { result: GenericAnalysisResult }) {
-  const type = result.target?.type;
-
-  if (type === "ip") {
-    const geo = (result.geolocation || {}) as Record<string, unknown>;
-    const net = (result.network || {}) as Record<string, unknown>;
-    const dnsbl = (result.dnsbl || {}) as Record<string, unknown>;
-    const det = (result.detections || {}) as Record<string, unknown>;
-
-    return (
-      <div className="two-col-grid">
-        <div className="card stack">
-          <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-            Géolocalisation &amp; Réseau
-          </h3>
-          <div style={{ fontSize: "var(--text-sm)" }} className="stack">
-            <div>Pays / Ville : {String(geo.country || "—")} ({String(geo.city || "—")})</div>
-            <div>ASN / ISP : {String(net.asn || "—")} · {String(net.isp || net.org || "—")}</div>
-            <div>Reverse DNS : <span className="mono">{String(result.reverse_dns || "—")}</span></div>
-          </div>
-        </div>
-        <div className="card stack">
-          <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-            Listes noires &amp; Anonymisation
-          </h3>
-          <div className="cluster">
-            <span className="badge" data-tone={det.is_tor_exit ? "danger" : "success"}>
-              Tor Exit : {det.is_tor_exit ? "Oui" : "Non"}
-            </span>
-            <span className="badge" data-tone={det.is_proxy ? "warning" : "success"}>
-              Proxy/VPN : {det.is_proxy ? "Oui" : "Non"}
-            </span>
-            <span className="badge" data-tone={Number(dnsbl.listed_count || 0) > 0 ? "danger" : "success"}>
-              DNSBL : {String(dnsbl.listed_count ?? 0)} / {String(dnsbl.checked ?? 0)}
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "domain") {
-    const dns = (result.dns || {}) as Record<string, unknown>;
-    const whois = (result.whois || {}) as Record<string, unknown>;
-    const sec = (result.email_security || {}) as Record<string, Record<string, unknown>>;
-    const subdomains = (result.subdomains || {}) as { count?: number; list?: string[] };
-
-    return (
-      <div className="two-col-grid">
-        <div className="card stack">
-          <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>WHOIS &amp; Sécurité Email</h3>
-          <div style={{ fontSize: "var(--text-sm)" }} className="stack">
-            <div>Registrar : {String(whois.registrar || "—")}</div>
-            <div>Âge du domaine : {String(whois.domain_age_days ?? "—")} jours</div>
-            <div className="cluster">
-              <span className="badge" data-tone={sec.spf?.found ? "success" : "warning"}>
-                SPF : {sec.spf?.found ? "Présent" : "Absent"}
-              </span>
-              <span className="badge" data-tone={sec.dkim?.found ? "success" : "warning"}>
-                DKIM : {sec.dkim?.found ? "Présent" : "Absent"}
-              </span>
-              <span className="badge" data-tone={sec.dmarc?.found ? "success" : "warning"}>
-                DMARC : {sec.dmarc?.found ? "Présent" : "Absent"}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div className="card stack">
-          <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>
-            DNS &amp; Sous-domaines ({subdomains.count ?? 0})
-          </h3>
-          <div className="mono" style={{ fontSize: "var(--text-xs)" }}>
-            A : {Array.isArray(dns.A) ? dns.A.join(", ") || "—" : "—"}
-          </div>
-          {subdomains.list && subdomains.list.length > 0 && (
-            <div className="cluster">
-              {subdomains.list.slice(0, 12).map((sub) => (
-                <span key={sub} className="badge mono">{sub}</span>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  if (type === "bulk") {
-    const summary = (result.summary || {}) as Record<string, number>;
-    const items = (result.items || []) as Array<{
-      ioc: string;
-      type: string;
-      risk?: { level?: string; score?: number };
-      error?: string;
-    }>;
-    return (
-      <div className="stack">
-        <div className="auto-grid">
-          <StatCard label="Total analysé" value={summary.total ?? items.length} />
-          <StatCard label="Malveillants" value={summary.malicious ?? 0} />
-          <StatCard label="Suspects" value={summary.suspicious ?? 0} />
-          <StatCard label="Propres" value={summary.clean ?? 0} />
-        </div>
-        <div className="card stack">
-          <h3 style={{ fontSize: "var(--text-base)", fontWeight: 600, margin: 0 }}>Résultats par IOC</h3>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">IOC</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Verdict</th>
-                  <th scope="col">Score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((it, i) => (
-                  <tr key={i}>
-                    <td className="mono" style={{ overflowWrap: "anywhere" }}>{it.ioc}</td>
-                    <td><span className="badge">{it.type.toUpperCase()}</span></td>
-                    <td>
-                      {it.error ? (
-                        <span style={{ color: "var(--color-danger)" }}>{it.error}</span>
-                      ) : (
-                        <RiskBadge level={it.risk?.level} />
-                      )}
-                    </td>
-                    <td className="tabular-nums">
-                      {typeof it.risk?.score === "number" ? it.risk.score.toFixed(2) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return null;
 }

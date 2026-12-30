@@ -63,9 +63,9 @@ bt-knife = "main:main"
 bt-knife-api = "api.app:run_cli"
 
 [project.urls]
-Homepage = "https://github.com/Tiemtore-dev/bt-knife"
-Repository = "https://github.com/Tiemtore-dev/bt-knife"
-Issues = "https://github.com/Tiemtore-dev/bt-knife/issues"
+Homepage = "https://github.com/Tiemtore-dev/donzark"
+Repository = "https://github.com/Tiemtore-dev/donzark"
+Issues = "https://github.com/Tiemtore-dev/donzark/issues"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

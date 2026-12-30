@@ -31,7 +31,6 @@ jobs:
           from modules.file_analyzer import analyze_file
           from modules.ip_analyzer import analyze_ip
           from modules.domain_analyzer import analyze_domain
-          from modules.hash_lookup import analyze_hash
           from modules.pcap_analyzer import analyze_pcap
           from modules.log_analyzer import analyze_log
           from modules.behavioral_analyzer import analyze_behavioral_log

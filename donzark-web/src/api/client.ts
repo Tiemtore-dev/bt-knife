@@ -151,24 +151,7 @@ export const api = {
     request<{ deleted: boolean }>(`/history/${encodeURIComponent(scanId)}`, { method: "DELETE" }),
   clearHistory: () => request<{ cleared: number }>("/history", { method: "DELETE" }),
 
-  // IOC Analyzers
-  analyzeIp: (payload: { ip: string; timeout?: number; offline?: boolean | null }) =>
-    request<GenericAnalysisResult>("/analyze/ip", { method: "POST", body: JSON.stringify(payload) }),
-
-  analyzeDomain: (payload: { domain: string; timeout?: number; offline?: boolean | null }) =>
-    request<GenericAnalysisResult>("/analyze/domain", { method: "POST", body: JSON.stringify(payload) }),
-
-  analyzeHash: (payload: { hash: string; timeout?: number; offline?: boolean | null }) =>
-    request<GenericAnalysisResult>("/analyze/hash", { method: "POST", body: JSON.stringify(payload) }),
-
-  analyzeBulk: (payload: {
-    iocs: string[];
-    max_iocs?: number;
-    use_ml?: boolean;
-    timeout?: number;
-    offline?: boolean | null;
-  }) => request<GenericAnalysisResult>("/analyze/bulk", { method: "POST", body: JSON.stringify(payload) }),
-
+  // IOC Extraction (local, Rust utils_rs)
   extractIocs: (payload: { text: string; exclude_private_ips?: boolean; max_per_type?: number }) =>
     request<{
       iocs: Record<string, string[]>;

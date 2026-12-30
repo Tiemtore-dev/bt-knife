@@ -14,7 +14,7 @@ Interface Web React/TypeScript et API REST FastAPI pour **Donzark** *(ancienneme
 - **Frontend Web** : [`donzark-web/`](../donzark-web) (React 19 + TypeScript strict + Vite + Tailwind v4)
   - Design tokens OKLCH calibrés WCAG 2.2 AA (thèmes clair / sombre / auto)
   - Responsive mobile-first (375 px / 768 px / 1280 px), navigation clavier et `prefers-reduced-motion`
-  - 8 vues opérationnelles : Tableau de bord (+ historique), Analyseur IOC (`ip`, `domain`, `hash`, `bulk`, `extract`), Fichiers & YARA, PCAP & Snort IDS, Logs & Sigma, Comportement (UEBA), NetMon & Watch, Paramètres & Règles (clés `.env`, cache SQLite/RAM, mise à jour/rechargement des règles)
+  - 8 vues opérationnelles : Tableau de bord (+ historique), Extracteur IOC (`utils_rs` local), Fichiers & YARA, PCAP & Snort IDS, Logs & Sigma, Comportement (UEBA), NetMon & Watch, Paramètres & Règles (clés `.env`, cache SQLite/RAM, mise à jour/rechargement des règles)
 
 ## Démarrage rapide
 
@@ -67,8 +67,8 @@ Le proxy Vite (`http://127.0.0.1:5173`) redirige `/api` vers `http://127.0.0.1:8
 | Groupe | Méthode & Chemin | Rôle |
 |---|---|---|
 | Santé / Auth | `GET /health`, `GET /auth/status`, `POST /auth/login`, `POST /auth/logout` | Santé publique et gestion de session |
-| Analyse IOC | `POST /analyze/{ip,domain,hash,bulk}`, `POST /utils/extract-iocs` | Threat Intelligence, DNS/WHOIS/SSL, Rust `utils_rs` |
-| Fichiers & Réseau | `POST /analyze/{file,pcap,log}` (+ `/local`) | Upload multipart ou chemin local : YARA, Snort IDS, Sigma |
+| Extraction IOC | `POST /utils/extract-iocs` | Extraction locale d'IOCs et Base64 (Rust `utils_rs`) |
+| Fichiers & Réseau | `POST /analyze/{file,pcap,log}` (+ `/local`) | Upload multipart ou chemin local : YARA, Snort IDS, Sigma & enrichissement TI auto |
 | Comportement (UEBA) | `POST /analyze/behavioral` (+ `/local`) | Profils par entité (baseline/ML), RBA & corroboration `sigma_rs` |
 | Monitoring & Export | `POST /netmon`, `GET/POST/DELETE /watch/tasks`, `POST /export` | NetMon, Watch continu, export STIX 2.1 / MISP / CSV / JSON / HTML |
 | Administration | `GET /status`, `GET/PUT /config/sources`, `PUT /config/settings`, `/cache/*`, `/rules/{update,reload}`, `/jobs/{id}`, `/history/*` | Statut, clés API masquées, cache, règles, historique SQLite |

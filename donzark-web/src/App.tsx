@@ -3,7 +3,7 @@ import {
   Activity,
   BrainCircuit,
   FileSearch,
-  Globe,
+  FileText,
   KeyRound,
   LayoutDashboard,
   Menu,
@@ -39,7 +39,7 @@ const NAV_GROUPS: Array<{
   {
     section: "Investigation",
     items: [
-      { id: "analyzer", label: "Analyseur IOC", icon: Globe },
+      { id: "analyzer", label: "Extracteur IOC", icon: FileText },
       { id: "files", label: "Fichiers & YARA", icon: FileSearch },
       { id: "pcap", label: "PCAP & Snort IDS", icon: Network },
       { id: "logs", label: "Logs & Sigma", icon: ScrollText },

@@ -6,8 +6,8 @@
 
 **Plateforme Blue Team SOC locale — Threat Intelligence · YARA · Snort/Suricata · Sigma · UEBA / RBA**
 
-[![Release](https://img.shields.io/badge/release-v2.0.0-EF4444.svg)](https://github.com/Tiemtore-dev/bt-knife/releases)
-[![CI](https://github.com/Tiemtore-dev/bt-knife/actions/workflows/ci.yml/badge.svg)](https://github.com/Tiemtore-dev/bt-knife/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/release-v2.0.0-EF4444.svg)](https://github.com/Tiemtore-dev/donzark/releases)
+[![CI](https://github.com/Tiemtore-dev/donzark/actions/workflows/ci.yml/badge.svg)](https://github.com/Tiemtore-dev/donzark/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.10--3.12%2B-3776AB.svg)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-8%20crates%20%287%20PyO3%29-DEA584.svg)](#2-architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2DD4BF.svg)](LICENSE)
@@ -43,7 +43,7 @@
 ## Démarrage rapide
 
 ```bash
-git clone https://github.com/Tiemtore-dev/bt-knife.git donzark && cd donzark/donzark
+git clone https://github.com/Tiemtore-dev/donzark.git && cd donzark/donzark
 pip install -e ".[full]" && cp .env.example .env
 python main.py update-rules                    # Synchroniser Sigma, YARA et Snort/Suricata
 python main.py status                          # Vérifier les clés TI, moteurs & cache
@@ -65,7 +65,8 @@ cd ../donzark && python main.py serve
 
 | Pilier | Fonctionnalités | Moteur / Sources |
 |---|---|---|
-| **Threat Intelligence (IOC)** | Enrichissement d’**IPs, domaines, hashes (MD5/SHA-1/SHA-256/SHA-512)** et listes *bulk* avec *rate limiting*, *retry* exponentiel et cache SQLite/RAM | 12 sources TI : VirusTotal, AbuseIPDB, OTX AlienVault, URLScan.io, ThreatFox, PhishTank, Google Safe Browsing, Hybrid Analysis, MetaDefender, MalwareBazaar, URLhaus, Shodan |
+| **Enrichissement IOC automatique** | Les IPs et domaines extraits automatiquement depuis les **logs, PCAP, NetMon et Watch** sont enrichis en parallèle via TI (*rate limiting*, *retry* exponentiel, cache SQLite/RAM) | 12 sources TI : VirusTotal, AbuseIPDB, OTX AlienVault, URLScan.io, ThreatFox, PhishTank, Google Safe Browsing, Hybrid Analysis, MetaDefender, MalwareBazaar, URLhaus, Shodan |
+| **Extracteur IOC local** | Extraction d’IPs, domaines, URLs, emails, hashes, clés registre, chemins Windows & Base64 depuis un texte brut (aucun appel réseau) | Moteur Rust `utils_rs` (`POST /api/v1/utils/extract-iocs`) |
 | **Fichiers & triage malware** | Analyse statique PE, PDF, Office, ZIP, entropie, empreintes, `ssdeep` | **5 030 règles YARA actives** (`yara_rs` / `yara-python`, 14 ignorées) |
 | **Réseau & IDS PCAP** | Parse PCAP/PCAPNG, conversations réseau, extraction DNS/HTTP/IOCs, enrichissement TI automatique (IPs & domaines) | **84 622 règles Snort/Suricata actives** synchronisées via `update-rules` (moteur Rust `snort_rs`) |
 | **Logs & Sigma structuré** | Extraction haute vitesse `mmap` (`log_analyzer_rs`) sur SSH/PAM, Apache/Nginx, Syslog et EVTX/JSON Windows/Sysmon | **4 947 règles Sigma chargées** (sur 5 043 fichiers YAML) avec **filtrage strict `logsource`** (moteur Rust `sigma_rs`) |
@@ -85,7 +86,7 @@ cd ../donzark && python main.py serve
 
 ```mermaid
 flowchart LR
-    A["Ingestion<br/>IP / Domaine / Hash<br/>Fichier / PCAP / EVTX / Logs"] --> B["Menaces connues<br/>sigma_rs (4 947 règles)<br/>snort_rs · yara_rs · 12 TI"]
+    A["Ingestion<br/>Fichier / PCAP / EVTX / Logs<br/>Texte brut (Extracteur IOC)"] --> B["Menaces connues<br/>sigma_rs (4 947 règles)<br/>snort_rs · yara_rs · TI auto"]
     A --> C["UEBA par entité<br/>1 modèle / user · 1 / host<br/>Canal A (endpoint) · B (email)"]
     B --> D["Corroboration & RBA<br/>Risque cumulatif décroissant<br/>corroborated / unknown / known"]
     C --> D
@@ -110,7 +111,7 @@ donzark/
 │   ├── core/                       # logger.py, reporter.py (terminal/JSON/HTML), utils.py
 │   ├── engines/                    # 8 crates Rust : sigma_rs, snort_rs, yara_rs, log_analyzer_rs,
 │   │                               #   ioc_export_rs, cache_rs, utils_rs, log_common
-│   ├── modules/                    # ip, domain, hash, file, pcap, log, netmon, watch,
+│   ├── modules/                    # file, pcap, log, ip/domain (enrichissement auto), netmon, watch,
 │   │                               #   sigma_engine, snort_engine, ioc_exporter, cache_manager,
 │   │                               #   behavioral_analyzer.py
 │   ├── sources/                    # 12 connecteurs Threat Intelligence + rate limiter / retry / cache
@@ -176,24 +177,20 @@ maturin develop --release
 
 ### 4.1 CLI principale
 
-Options globales (avant la sous-commande) : `-v/--verbose`, `-q/--quiet`, `-f/--format {terminal,json,html}`, `-o/--output <fichier>`, `-t/--timeout <sec>` (défaut `10`), `--export {stix2,misp,csv}`, `--export-file <fichier>`, `--offline`.
+Options globales (avant la sous-commande) : `-v/--verbose`, `-q/--quiet`, `-f/--format {terminal,json,html}`, `-o/--output <fichier>`, `-t/--timeout <sec>` (défaut `10`), `--offline`.
 
 | Commande | Rôle | Exemple |
 |---|---|---|
 | `status` | État des sources TI, clés API & cache | `python main.py status` |
-| `ip` | Enrichir une IPv4 (GeoIP, ASN, DNSBL, Tor, TI) | `python main.py ip 185.143.223.1 -f html -o ip.html` |
-| `domain` | Analyser un domaine (DNS, WHOIS, SPF/DKIM/DMARC, crt.sh, TI) | `python main.py domain example.com --export stix2` |
-| `hash` | Rechercher un hash MD5 / SHA-1 / SHA-256 / SHA-512 | `python main.py hash 44d88612fea8a8f36de82e1278abb02f` |
 | `file` | Triage statique + empreintes + entropie + YARA | `python main.py file sample.bin --no-upload -f json` |
-| `pcap` | Analyser un PCAP/PCAPNG, Snort IDS & TI optionnelle | `python main.py pcap capture.pcap --auto-analyze` |
-| `log` | Extraction IOC (`log_analyzer_rs`) + Sigma (`.log`, `.evtx`) | `python main.py log /var/log/nginx/access.log` |
-| `bulk` | Enrichissement par lot (IPs, domaines, hashes) | `python main.py bulk iocs.txt --max-iocs 50` |
+| `pcap` | Analyser un PCAP/PCAPNG, Snort IDS & enrichissement TI auto | `python main.py pcap capture.pcap --auto-analyze` |
+| `log` | Extraction IOC (`log_analyzer_rs`) + Sigma + enrichissement TI auto | `python main.py log /var/log/nginx/access.log` |
 | `watch` | Surveillance continue d’IPs et domaines | `python main.py watch targets.txt --interval 3600` |
 | `netmon` | Connexions TCP/UDP actives, SSH & historique web | `python main.py netmon full --analyze --days 7` |
 | `update-rules` | Synchroniser les règles Sigma, YARA & Snort/Suricata | `python main.py update-rules` |
 | `serve` | Lancer l’API REST FastAPI + l’UI Web React | `python main.py serve --host 127.0.0.1 --port 8000` |
 
-> Exemple hors-ligne : `python main.py --offline log /var/log/auth.log` (aucun appel réseau sortant). Note : en CLI, `--export` / `--export-file` sont actuellement gérés par `ip` et `domain` ; utilisez l’UI Web ou `POST /api/v1/export` pour tout autre type d’analyse.
+> Exemple hors-ligne : `python main.py --offline log /var/log/auth.log` (aucun appel réseau sortant). Utilisez l’UI Web ou `POST /api/v1/export` pour exporter les résultats en STIX 2.1, MISP, CSV, JSON ou HTML.
 
 ### 4.2 API REST FastAPI & endpoints comportementaux
 
@@ -201,9 +198,8 @@ Documentation OpenAPI interactive : `http://127.0.0.1:8000/docs`. Le jeton local
 
 | Méthode | Endpoint | Rôle |
 |---|---|---|
-| `POST` | `/api/v1/analyze/{ip,domain,hash,bulk}` | Enrichissement Threat Intelligence |
 | `POST` | `/api/v1/utils/extract-iocs` | Extraction locale d’IOCs et Base64 (`utils_rs`) |
-| `POST` | `/api/v1/analyze/{file,pcap,log}` (+ `/local`) | Scans YARA, Snort IDS et Sigma |
+| `POST` | `/api/v1/analyze/{file,pcap,log}` (+ `/local`) | Scans YARA, Snort IDS, Sigma & enrichissement TI auto |
 | `POST` | `/api/v1/analyze/behavioral` (+ `/local`) | UEBA + RBA par entité + corroboration `sigma_rs` |
 | `POST` | `/api/v1/netmon` · `GET/POST/DELETE /api/v1/watch/tasks` | Connexions actives & surveillance continue |
 | `POST` | `/api/v1/export` | Export STIX 2.1, MISP, CSV, JSON, HTML |
@@ -359,15 +355,15 @@ cargo test -p sigma_rs --lib
 - **Pas encore de graphe multi-sauts** (`user ↔ host ↔ src_ip`) ni de canal web `http.csv` (`14,5 Go` sur CERT r4.2).
 - **Validation analyste requise** (`confirm_day`) pour les changements de rôle légitimes.
 - **Rendu des alertes Snort :** `snort_engine.py` retourne `"src"` / `"dst"` sans `occurrences`, alors que `PcapPage.tsx` et `core/reporter.py` lisent encore `src_ip`/`dst_ip`/`occurrences`.
-- **Portée de `--export` en CLI :** `--export` / `--export-file` ne sont actuellement branchés que sur `ip` et `domain`.
+- **Portée de l’enrichissement automatique :** `log_analyzer.py` et `pcap_analyzer.py` enrichissent actuellement automatiquement les IPs et domaines extraits (pas les URLs, `url_analyzer.py` ayant été retiré).
 
 ---
 
 ## 7. Feuille de route
 
 - [x] **Identité de marque v2 :** logo loup **Donzark** (`docs/assets/donzark-logo.png`, favicon), emblème caméléon UEBA (`docs/assets/ueba-chameleon.png`) et bannières bleu nuit / rouge / sarcelle harmonisées.
-- [x] **Surface allégée :** retrait du module Kill Chain (`attack_reconstructor`), de l’analyseur d’email, de l’analyseur d’URL unitaire et du lookup CVE ; recentrage sur l’enrichissement IP/domaine/hash, bulk & extraction IOC, scans fichiers/PCAP/logs et UEBA/RBA.
-- [x] **Renommage des dossiers :** `bt-knife/` → `donzark/` et `bt-knife-web/` → `donzark-web/`.
+- [x] **Surface allégée :** retrait du module Kill Chain, email, URL unitaire, CVE et enrichissement manuel IOC (`ip`/`domain`/`hash`/`bulk`) ; conservation de l’extracteur IOC local et de l’enrichissement TI automatique dans les logs, PCAP, NetMon et Watch.
+- [x] **Renommage des dossiers & dépôt :** `bt-knife/` → `donzark/`, `bt-knife-web/` → `donzark-web/` et dépôt GitHub → `Tiemtore-dev/donzark`.
 - [ ] **Capture actualisée `docs/dashboard.png`** affichant la route **Comportement (UEBA)**.
 - [ ] **Moteur comportemental :** graphe multi-sauts (`user ↔ host ↔ src_ip`), fenêtre horaire et canal `http.csv` optionnel.
 - [ ] **Alignement des clés Snort** dans `PcapPage.tsx` et `core/reporter.py`.
@@ -376,7 +372,7 @@ cargo test -p sigma_rs --lib
 
 ## 8. Contribution, avertissement légal & licence
 
-- **Contribution :** les PRs et issues sont les bienvenues sur [GitHub](https://github.com/Tiemtore-dev/bt-knife/issues). Merci d’exécuter `pytest` et `npm run build` avant soumission, et de ne jamais commiter de fichier `.env`, clé API ou jeu de données volumineux.
+- **Contribution :** les PRs et issues sont les bienvenues sur [GitHub](https://github.com/Tiemtore-dev/donzark/issues). Merci de vérifier `npm run build` et les imports/CLI avant soumission, et de ne jamais commiter de fichier `.env`, clé API ou jeu de données volumineux.
 - **Avertissement d’usage défensif :** cette plateforme est conçue exclusivement pour la **sécurité défensive autorisée, le triage SOC, la réponse à incident et la recherche académique**. N’analysez que des systèmes, journaux et captures réseau dont vous êtes propriétaire ou autorisé à inspecter.
 - **Licence :** distribué sous licence [MIT](LICENSE).
 
